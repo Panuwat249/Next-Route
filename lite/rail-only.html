@@ -1238,6 +1238,10 @@ button{cursor:pointer}
 .nonav [data-quick="nav"],.nonav [data-drive]{display:none!important}.nonav .quick{grid-template-columns:1fr}
 .nblanes i.rec{opacity:1;background:#2B7FFF;box-shadow:0 0 0 2px #fff inset}
 .nblanes i{transition:background .25s}
+.nav.night{background:#151b24;--surface:#1f2631;--surface-2:#2a3341;--ink:#e7ecf2;--ink-2:#a9b3c0;--ink-3:#7d8896;--line:#364152;color-scheme:dark}
+.navtm{margin:2px 0 0}
+.nblanes .ydiv{flex:none;width:4px;align-self:stretch;margin:2px 3px;border-radius:2px;background:#f2c230}
+.nblanes i.onc{opacity:.3;background:rgba(255,77,61,.25)!important;box-shadow:none!important}
 
 </style>
 <div class="app">
@@ -1335,14 +1339,15 @@ button{cursor:pointer}
     <button id="tabNav" type="button" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 20l7-3.2 7 3.2z"/></svg>นำทาง</button>
   </nav>
 </div>
-<div class="nav" id="nav" hidden aria-label="นำทางขับรถ">
+<div class="nav" id="nav" hidden aria-label="นำทาง">
   <div id="navmap"></div>
   <section class="navsetup" id="navsetup" aria-label="ตั้งค่าการนำทาง">
-    <div class="navhd"><button class="ibtn" id="navclose" type="button" aria-label="ปิดการนำทาง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b>นำทางด้วยรถยนต์</b></div>
+    <div class="navhd"><button class="ibtn" id="navclose" type="button" aria-label="ปิดการนำทาง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b>นำทาง</b></div>
     <div class="navfields">
       <div class="field"><label class="sr" for="navfrom">ต้นทาง</label><span class="mk" aria-hidden="true"></span><input id="navfrom" type="text" placeholder="ตำแหน่งของฉัน (GPS)" autocomplete="off"><ul class="sugg" id="navfromList" hidden></ul></div>
       <div class="field dst"><label class="sr" for="navto">ปลายทาง</label><span class="mk" aria-hidden="true"></span><input id="navto" type="text" placeholder="จะไปที่ไหน?" autocomplete="off"><ul class="sugg" id="navtoList" hidden></ul></div>
     </div>
+    <div class="modes navtm" id="navtm" role="group" aria-label="เดินทางโดย"><button type="button" class="mbtn" data-tm="car">🚗 รถยนต์</button><button type="button" class="mbtn" data-tm="moto">🛵 มอเตอร์ไซค์</button><button type="button" class="mbtn" data-tm="walk">🚶 เดิน</button></div>
     <div class="navmsg" id="navmsg"></div>
     <div class="navroute" id="navroute"></div>
     <div class="navbtns" id="navbtns" hidden><button class="btn primary big" id="navgo" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z" fill="currentColor"/></svg>เริ่มนำทาง</button><button class="btn soft big" id="navsim" type="button" title="จำลองการขับตามเส้นทาง (ไม่ใช้ GPS)">▶ จำลองขับ</button></div>
@@ -1353,6 +1358,7 @@ button{cursor:pointer}
   <div class="navside" id="navside">
     <button id="navmute" type="button" aria-label="เสียงนำทาง" aria-pressed="false">🔊</button>
     <button id="navsat" type="button" aria-label="ภาพดาวเทียม" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+    <button id="navnight" type="button" aria-label="โหมดแผนที่" aria-pressed="false">◐</button>
     <button id="navover" type="button" aria-label="ดูภาพรวมเส้นทาง"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
     <button id="navrec" type="button" aria-label="กลับไปตามรถ" hidden><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z" fill="currentColor"/></svg></button>
   </div>
@@ -1367,6 +1373,7 @@ button{cursor:pointer}
 const CONFIG = Object.assign({
   LONGDO_KEY: '',
   SNAP_HOSTS: ['https://router.project-osrm.org', 'https://routing.openstreetmap.de/routed-car'],
+  FOOT_HOSTS: ['https://routing.openstreetmap.de/routed-foot'],
   OVERPASS: ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
 }, window.CONFIG || {});
 
@@ -3514,7 +3521,9 @@ function v3Sync() { // called from draw(): the 3D map is open exactly while the 
 const NV = { map: null, ready: false, style: null, from: null, to: null, R: null, on: false, sim: false, simSpd: 1, paused: false, follow: true,
   watch: null, fix: null, s: 0, ts: 0, dispS: 0, pos: null, brg: 0, off: 0, rerouting: false, said: new Set(), muted: false, raf: 0, last: 0,
   bridges: new Map(), brKey: '', destMk: null, vecSrc: null, bannerStep: -1, lastIdle: 0 };
-try { NV.muted = localStorage.getItem('nav-mute') === '1'; NV.sat = localStorage.getItem('nav-sat') !== '0'; } catch (e) {}
+try { NV.muted = localStorage.getItem('nav-mute') === '1'; NV.sat = localStorage.getItem('nav-sat') === '1'; NV.tm = localStorage.getItem('nav-tm') || 'car'; NV.mode = localStorage.getItem('nav-night') || 'auto'; } catch (e) {}
+if (!['car', 'moto', 'walk'].includes(NV.tm)) NV.tm = 'car'; if (!['auto', 'day', 'night'].includes(NV.mode)) NV.mode = 'auto';
+const TM = { car: { verb: 'ขับรถ', word: 'รถยนต์' }, moto: { verb: 'ขี่มอเตอร์ไซค์', word: 'มอเตอร์ไซค์' }, walk: { verb: 'เดิน', word: 'เดิน' } };
 
 /* ---------- small geometry kit (metres, local flat projection) ---------- */
 const NR = 6371008.8, DEG = Math.PI / 180;
@@ -3597,10 +3606,14 @@ function instr(st) {
 
 /* ---------- routing ---------- */
 async function nvFetchRoute(a, b) {
-  const q = `/route/v1/driving/${a.lng.toFixed(6)},${a.lat.toFixed(6)};${b.lng.toFixed(6)},${b.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&alternatives=false`;
-  for (const h of CONFIG.SNAP_HOSTS) {
+  // car: OSRM car profile · motorcycle: car roads minus motorways/expressways (closed to motorcycles in Thailand) · walk: OSRM foot profile
+  const ll = `${a.lng.toFixed(6)},${a.lat.toFixed(6)};${b.lng.toFixed(6)},${b.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true&alternatives=false`;
+  const tries = NV.tm === 'walk' ? CONFIG.FOOT_HOSTS.map(h => [h, '/route/v1/foot/' + ll])
+    : NV.tm === 'moto' ? CONFIG.SNAP_HOSTS.map(h => [h, '/route/v1/driving/' + ll + '&exclude=motorway']).concat(CONFIG.SNAP_HOSTS.map(h => [h, '/route/v1/driving/' + ll, 1]))
+    : CONFIG.SNAP_HOSTS.map(h => [h, '/route/v1/driving/' + ll]);
+  for (const [h, q, loose] of tries) {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
-    try { const r = await fetch(h + q, { signal: ac.signal }); if (!r.ok) continue; const j = await r.json(); if (j.code === 'Ok' && j.routes && j.routes[0]) return j.routes[0]; }
+    try { const r = await fetch(h + q, { signal: ac.signal }); if (!r.ok) continue; const j = await r.json(); if (j.code === 'Ok' && j.routes && j.routes[0]) { j.routes[0].loose = !!loose; return j.routes[0]; } }
     catch (e) {} finally { clearTimeout(t); }
   }
   return null;
@@ -3608,7 +3621,7 @@ async function nvFetchRoute(a, b) {
 function nvBuild(rt) { // OSRM route → our structure (distances along route for every turn, junction, tunnel)
   const co = rt.geometry.coordinates, cum = [0];
   for (let i = 1; i < co.length; i++) cum.push(cum[i - 1] + nHav(co[i - 1], co[i]));
-  const R = { co, cum, len: cum[cum.length - 1], dur: rt.duration, steps: [], xs: [], tunnels: [], tolls: [], bridgeOn: [], tunOn: [], under: [], skip: [], scale: rt.distance ? cum[cum.length - 1] / rt.distance : 1 };
+  const R = { co, cum, len: cum[cum.length - 1], dur: rt.duration, tm: NV.tm, loose: rt.loose, steps: [], xs: [], tunnels: [], tolls: [], bridgeOn: [], tunOn: [], under: [], skip: [], scale: rt.distance ? cum[cum.length - 1] / rt.distance : 1 };
   let s = 0; const legs = rt.legs || [];
   legs.forEach(lg => (lg.steps || []).forEach(sp => {
     const m = sp.maneuver || {}, ints = sp.intersections || [];
@@ -3729,7 +3742,7 @@ function quad(a, b, w0, w1, br) { // polygon strip piece between a and b, from w
 const poly = (ring, props) => ({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [ring] } });
 function nvDrawBridges() {
   const m = NV.map; if (!m || !m.getSource('nv-deck')) return; const dark = nvDark(), deck = [], c = m.getCenter(), cp = [c.lng, c.lat];
-  const C = dark ? { deck: '#59626f', rail: '#7d8794', pil: '#4a525d', top: '#30353c', trk: '#6a7380' } : { deck: '#cfd3d8', rail: '#eef0f2', pil: '#b4b9c1', top: '#5d626b', trk: '#c3c7cd' };
+  const C = dark ? { deck: '#59626f', rail: '#7d8794', pil: '#4a525d', top: '#2f343b', trk: '#6a7380' } : { deck: '#cfd3d8', rail: '#eef0f2', pil: '#b4b9c1', top: '#6f7680', trk: '#c3c7cd' };
   for (const b of NV.bridges.values()) {
     if (b.kind !== 'bridge' || nHav(b.ln[0], cp) > 5000) continue;
     if (!b.rail && b.realW == null) { const mid = brSample(b, Math.max(1, b.len / 2))[1] || brSample(b, 1)[0]; let L = 0; if (mid) for (const q of NV.osmBr) { if (nProj(mid[0], q.a, q.b).d < 8 && (angDiff(q.brg, mid[2]) < 25 || angDiff(q.brg, (mid[2] + 180) % 360) < 25)) { L = q.L; break; } } if (L) b.realW = L * LANE_M + 1.6; }
@@ -3749,7 +3762,10 @@ function nvDrawBridges() {
 const rPointAlong = (p, brg, d) => offLL(p, Math.sin(brg * DEG) * d, Math.cos(brg * DEG) * d);
 
 /* ---------- map ---------- */
-const nvDark = () => isDark();
+const nvDark = () => { if (NV.mode === 'night') return true; if (NV.mode === 'day') return false; const h = (new Date().getUTCHours() + 7) % 24; return h >= 18 || h < 6; }; // auto: Thai clock, dark from 18:00 to 06:00
+const NV_MODES = { auto: ['อัตโนมัติ (ตามเวลา)', '◐'], day: ['กลางวัน', '☀'], night: ['กลางคืน', '☾'] };
+function nvModeBtn() { const b = $('navnight'); if (!b) return; const [t, ic] = NV_MODES[NV.mode]; b.textContent = ic; b.title = b.ariaLabel = 'โหมดแผนที่: ' + t; b.setAttribute('aria-pressed', String(NV.mode !== 'auto')); }
+function nvApplyMode() { const d = nvDark(); $('nav').classList.toggle('night', d); if (!NV.map || !NV.ready) return; if (d !== NV.styleDark) { NV.styleDark = d; NV.map.setStyle(NV_STYLE(d)); } }
 const NV_STYLE = k => 'https://tiles.openfreemap.org/styles/' + (k ? 'fiord' : 'liberty');
 const NV_FALLBACK = { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e7ebe8' } }, { id: 'osm', type: 'raster', source: 'osm' }] };
 const nvEmpty = { type: 'FeatureCollection', features: [] };
@@ -3779,11 +3795,14 @@ async function nvEnsureMap() {
 function nvLayers() {
   const m = NV.map, st = m.getStyle(); NV.vecSrc = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || null;
   const firstSym = (st.layers.find(l => l.type === 'symbol') || {}).id;
-  for (const id of ['nv-route', 'nv-done', 'nv-tun', 'nv-arrow', 'nv-arrowhead', 'nv-chev', 'nv-man', 'nv-deck', 'nv-ribbon', 'nv-car', 'nv-halo']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: nvEmpty });
+  for (const id of ['nv-onc', 'nv-onc-ar', 'nv-route', 'nv-done', 'nv-tun', 'nv-arrow', 'nv-arrowhead', 'nv-chev', 'nv-man', 'nv-deck', 'nv-ribbon', 'nv-car', 'nv-halo']) if (!m.getSource(id)) m.addSource(id, { type: 'geojson', data: nvEmpty });
   const w = (a, b) => ['interpolate', ['exponential', 1.6], ['zoom'], 10, a, 18, b];
   const add = (l, before) => { if (!m.getLayer(l.id)) m.addLayer(l, before); };
   if (NV.vecSrc) nvRoads(m, st, add, firstSym);
   if (!m.getSource('nv-osm')) m.addSource('nv-osm', { type: 'geojson', data: nvEmpty }); nvOsmLayers(m, add, firstSym);
+  // oncoming lanes (two-way roads with real OSM lane counts): tinted red with arrows pointing at you — never a lane to use
+  add({ id: 'nv-onc', type: 'fill', source: 'nv-onc', minzoom: 15, paint: { 'fill-color': '#ff4d3d', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, nvDark() ? .16 : .13] } }, firstSym);
+  add({ id: 'nv-onc-ar', type: 'fill', source: 'nv-onc-ar', minzoom: 16, paint: { 'fill-color': '#ffffff', 'fill-opacity': .6 } }, firstSym);
   add({ id: 'nv-done', type: 'line', source: 'nv-done', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#9aa5b1', 'line-width': w(3, 9), 'line-opacity': .55 } }, firstSym);
   const kk = 1 / (78271.52 * Math.cos(m.getCenter().lat * DEG)), band = (mWide, minPx, plus) => ['interpolate', ['exponential', 2], ['zoom'], 10, minPx * .55 + plus, 15, minPx + plus, 17, Math.max(minPx, mWide * kk * 2 ** 17) + plus, 19, Math.max(minPx, mWide * kk * 2 ** 19) + plus, 22, mWide * kk * 2 ** 22 + plus];
   add({ id: 'nv-route-c', type: 'line', source: 'nv-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0B4FB3', 'line-width': band(2.9, 9, 3), 'line-opacity': .95 } }, firstSym);
@@ -3797,7 +3816,7 @@ function nvLayers() {
   add({ id: 'nv-deck', type: 'fill-extrusion', source: 'nv-deck', minzoom: 12, paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true } });
   add({ id: 'nv-ribbon', type: 'fill-extrusion', source: 'nv-ribbon', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 1 } });
   add({ id: 'nv-car', type: 'fill-extrusion', source: 'nv-car', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false } });
-  try { m.setLight({ anchor: 'viewport', color: '#ffffff', intensity: .38, position: [1.3, 200, 40] }); } catch (e) {}
+  try { m.setLight({ anchor: 'viewport', color: nvDark() ? '#b9c6ff' : '#ffffff', intensity: nvDark() ? .25 : .38, position: [1.3, 200, 40] }); } catch (e) {}
   try { m.setSky({ 'sky-color': nvDark() ? '#0d1b2a' : '#9cc7f2', 'horizon-color': nvDark() ? '#24344a' : '#e9f2fb', 'fog-color': nvDark() ? '#1a2432' : '#eef3f7', 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .85, 'atmosphere-blend': .8 }); } catch (e) {}
   nvSat();
   // a little more realism: lift the style's own 3D buildings slightly translucent so the route behind stays readable
@@ -3806,7 +3825,7 @@ function nvLayers() {
 function nvDrawRoute() {
   const m = NV.map, R = NV.R; if (!m || !NV.ready || !m.getSource('nv-route')) return;
   const fc = a => ({ type: 'FeatureCollection', features: a });
-  if (!R) { for (const id of ['nv-route', 'nv-done', 'nv-tun', 'nv-ribbon', 'nv-man', 'nv-arrow', 'nv-arrowhead', 'nv-chev']) m.getSource(id).setData(nvEmpty); return; }
+  if (!R) { for (const id of ['nv-onc', 'nv-onc-ar', 'nv-route', 'nv-done', 'nv-tun', 'nv-ribbon', 'nv-man', 'nv-arrow', 'nv-arrowhead', 'nv-chev']) m.getSource(id).setData(nvEmpty); return; }
   const s0 = NV.on ? NV.dispS : 0, ground = [], skips = R.bridgeOn.map(b => [b.s0, b.s1]).concat((R.tunOn || []).map(b => [b.s0, b.s1])).sort((a, b) => a[0] - b[0]);
   if (NV.on) nvLaneLat(s0); else R.lat = null;
   let cur = s0; for (const [a, b] of skips) { if (b <= cur) continue; if (a > cur) ground.push(nvLaneLine(cur, a)); cur = Math.max(cur, b); } if (cur < R.len) ground.push(nvLaneLine(cur, R.len));
@@ -3821,6 +3840,20 @@ function nvDrawRoute() {
   // chevrons on the lane band ahead: the direction to follow, lane changes included
   const chev = []; if (NV.on) { const sc = Math.max(1, 2 ** (18.6 - m.getZoom())); for (let x = s0 + 14; x < Math.min(R.len - 5, s0 + 320); x += 16) { if (routeElev(x) > .5) continue; const p = nvLanePt(x), q = nvLanePt(x + 2), br = nBrg(p, q), L = .9 * sc, W = .75 * sc; chev.push(poly([rPointAlong(p, br, L), rPointAlong(p, br + 125, W * 1.6), p, rPointAlong(p, br - 125, W * 1.6), rPointAlong(p, br, L)], {})); } }
   m.getSource('nv-chev').setData(fc(chev));
+  // oncoming half of the road ahead (our lanes are the left part: Thailand drives on the left)
+  const onc = [], oar = [], side = (x, lat) => { const p = rPoint(R, x).p, b = rBrgAt(R, x) + 90; return offLL(p, Math.sin(b * DEG) * lat, Math.cos(b * DEG) * lat); };
+  if (NV.on && R.tm !== 'walk') { // one seamless strip per stretch with the same lane split
+    let run = null; const flush = () => { if (run && run.l.length > 1) onc.push(poly([...run.l, ...run.r.reverse(), run.l[0]], {})); run = null; };
+    for (let x = Math.max(0, s0 - 20); x < Math.min(R.len - 8, s0 + 700); x += 8) {
+      const i = nvLaneInfo(x); if (!i || i.L <= i.n || routeElev(x) > .5 || inIv(R.tunnels, x)) { flush(); continue; }
+      const l0 = -i.L * LANE_M / 2 + i.n * LANE_M + .25, l1 = i.L * LANE_M / 2 - .2, key = i.L + '/' + i.n;
+      if (!run || run.key !== key) { if (run) { run.l.push(side(x, run.l0)); run.r.push(side(x, run.l1)); } flush(); run = { key, l0, l1, l: [], r: [] }; }
+      run.l.push(side(x, l0)); run.r.push(side(x, l1));
+      if (Math.round(x / 8) % 5 === 0) for (let k = 0; k < i.L - i.n; k++) { const c = l0 + (k + .5) * LANE_M - .25; oar.push(poly([side(x, c), side(x + 2.6, c - 1), side(x + 2, c), side(x + 2.6, c + 1), side(x, c)], {})); }
+    }
+    flush();
+  }
+  m.getSource('nv-onc').setData(fc(onc)); m.getSource('nv-onc-ar').setData(fc(oar));
   m.getSource('nv-man').setData(fc(R.steps.filter(st => st.s > s0 + 5 && st.type !== 'depart').map(st => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: rPoint(R, st.s).p } }))));
   nvDrawArrow();
 }
@@ -3836,7 +3869,7 @@ function nvDrawArrow() { // white turn arrow painted on the road at the next man
 }
 function nvDrawCar(p, brg, elev) {
   const m = NV.map; if (!m || !m.getSource('nv-car')) return;
-  const mpp = 78271.52 * Math.cos(p[1] * DEG) / 2 ** m.getZoom(), f = Math.max(1, 64 * mpp / 6), rot = (x, y) => { const a = brg * DEG; return offLL(p, (x * Math.cos(a) + y * Math.sin(a)) * f, (-x * Math.sin(a) + y * Math.cos(a)) * f); };
+  const mpp = 78271.52 * Math.cos(p[1] * DEG) / 2 ** m.getZoom(), f = Math.max(NV.R && NV.R.tm === 'walk' ? .6 : 1, (NV.R && NV.R.tm === 'walk' ? 40 : 64) * mpp / 6), rot = (x, y) => { const a = brg * DEG; return offLL(p, (x * Math.cos(a) + y * Math.sin(a)) * f, (-x * Math.sin(a) + y * Math.cos(a)) * f); };
   const P = pts => pts.map(([x, y]) => rot(x, y)), ring = pts => { const r = P(pts); r.push(r[0]); return r; };
   const outer = [[0, 3.1], [2.45, -2.7], [0, -1.35], [-2.45, -2.7]], inner = [[0, 2.35], [1.75, -1.95], [0, -.85], [-1.75, -1.95]];
   const car = [ // a raised navigation chevron: white rim, blue body, darker nose ridge — readable at any pitch, rides on bridge decks
@@ -3851,37 +3884,62 @@ function nvDrawCar(p, brg, elev) {
    OpenStreetMap rarely says how many lanes a road has, so the lane count is estimated from the road type (and one-way or not). */
 const LANE_M = 3.3;
 function nvRoads(m, st, add, before) {
-  const src = NV.vecSrc, lat = m.getCenter().lat, k = 2 ** 0 / (78271.52 * Math.cos(lat * DEG)); // px per metre at zoom 0
-  const px = (mExpr, addPx = 0) => ['interpolate', ['exponential', 2], ['zoom'], 12, ['+', ['*', mExpr, k * 2 ** 12], addPx], 22, ['+', ['*', mExpr, k * 2 ** 22], addPx]]; // metres → pixels at every zoom
-  const ow = ['!=', ['to-number', ['get', 'oneway'], 0], 0];
-  const lanes = ['match', ['get', 'class'], 'motorway', ['case', ow, 3, 6], 'trunk', ['case', ow, 3, 6], 'primary', ['case', ow, 3, 4], 'secondary', ['case', ow, 2, 4], 'tertiary', 2, 'minor', ['case', ow, 1, 2], 'service', 1, 1];
+  /* Our own road layer for the plain (non-satellite) map, Amap-style:
+     zoomed out it is a clean map (white streets, yellow/orange highways, never thinner than a few pixels so no road drops out);
+     zoomed in it blends into real asphalt at real width, with concrete footpaths, kerb lines, the yellow centre/median line and dashed lane lines.
+     Bridges are drawn flat on top of the ground roads until the 3D decks take over. */
+  const src = NV.vecSrc, lat = m.getCenter().lat, k = 1 / (78271.52 * Math.cos(lat * DEG)), dk = nvDark(), Z = [12, 13, 14, 15, 16, 17, 18, 20, 22];
+  const cls = ['get', 'class'], ow = ['!=', ['to-number', ['get', 'oneway'], 0], 0], ramp = ['==', ['to-number', ['get', 'ramp'], 0], 1];
+  const lanes = ['case', ramp, 1, ['match', cls, 'motorway', ['case', ow, 3, 6], 'trunk', ['case', ow, 3, 6], 'primary', ['case', ow, 3, 4], 'secondary', ['case', ow, 2, 4], 'tertiary', 2, 'minor', ['case', ow, 1, 2], 'busway', 1, 'service', 1, 1]];
   const width = ['+', ['*', lanes, LANE_M], 1];
-  const roads = ['all', ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service'], true, false], ['!', ['match', ['get', 'brunnel'], ['tunnel', 'bridge'], true, false]]];
-  const dk = nvDark(), asphalt = dk ? '#3a3f47' : '#6b7079';
-  add({ id: 'nv-road-edge', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 13, filter: roads, layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': dk ? '#1d2127' : '#4c5058', 'line-width': px(width, 2), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, NV.sat ? .55 : 1] } }, before);
-  add({ id: 'nv-road', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 13, filter: roads, layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': asphalt, 'line-width': px(width), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, NV.sat ? .55 : 1] } }, before);
-  const mark = ['interpolate', ['exponential', 2], ['zoom'], 15, 1, 19, 2.6];
+  const walk = ['case', ['any', ramp, ['match', cls, ['motorway', 'service'], true, false]], 0, ['match', cls, ['trunk', 'primary', 'secondary'], 2.2, 1.4]]; // footpath width each side
+  // smallest on-screen widths per class (px) at each zoom, so the map reads like a map when zoomed out
+  const minPx = z => { const f = Math.max(0, Math.min(1, (z - 12) / 4)), g = (lo, hi) => +(lo + (hi - lo) * f).toFixed(2);
+    return ['case', ramp, g(1.6, 5), ['match', cls, 'motorway', g(3.5, 11), 'trunk', g(3.2, 10), 'primary', g(2.8, 9), 'secondary', g(2.2, 8), 'tertiary', g(1.6, 7), 'minor', g(1, 5.5), g(.6, 3.5)]]; };
+  const wpx = (mExpr, plus = 0) => ['interpolate', ['exponential', 2], ['zoom'], ...Z.flatMap(z => [z, ['+', ['max', ['*', mExpr, k * 2 ** z], minPx(z)], plus]])];
+  const mpx = (mExpr, plus = 0) => ['interpolate', ['exponential', 2], ['zoom'], 12, ['+', ['*', mExpr, k * 2 ** 12], plus], 22, ['+', ['*', mExpr, k * 2 ** 22], plus]];
+  const rank = ['+', ['match', cls, 'motorway', 7, 'trunk', 6, 'primary', 5, 'secondary', 4, 'tertiary', 3, 'minor', 2, 1], ['case', ramp, -.5, 0]];
+  const isRoad = ['match', cls, ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service', 'busway'], true, false];
+  const notJunk = ['!', ['match', ['get', 'service'], ['parking_aisle', 'driveway', 'drive-through', 'emergency_access'], true, false]];
+  const ground = ['all', isRoad, notJunk, ['!', ['match', ['get', 'brunnel'], ['tunnel', 'bridge'], true, false]]];
+  const bridge = ['all', isRoad, notJunk, ['==', ['get', 'brunnel'], 'bridge']];
+  // palette: [map look, asphalt look]
+  const P = dk ? { mw: '#b07a2a', mwC: '#5e4216', tr: '#8f6a33', trC: '#4f3b1d', pr: '#55657f', prC: '#262f3d', mi: '#46536a', miC: '#28303d', sv: '#3a4455', asp: '#30353d', aspC: '#4d525a', walk: '#555a62', w: '#d9d9d2', y: '#d6a62b', txt: '#d5dbe4', halo: '#141a24' }
+                 : { mw: '#f7c55f', mwC: '#d99a2b', tr: '#fbd47f', trC: '#ddaa4c', pr: '#ffffff', prC: '#b3bbc6', mi: '#ffffff', miC: '#c9ced6', sv: '#f4f5f7', asp: '#6b727c', aspC: '#9aa0a8', walk: '#dedbd4', w: '#fbfbf6', y: '#f2c230', txt: '#38404c', halo: '#ffffff' };
+  const fillMap = ['match', cls, 'motorway', P.mw, 'trunk', P.tr, ['primary', 'secondary'], P.pr, 'service', P.sv, P.mi], caseMap = ['match', cls, 'motorway', P.mwC, 'trunk', P.trC, ['primary', 'secondary'], P.prC, P.miC];
+  const blend = (a, b) => ['interpolate', ['linear'], ['zoom'], 15.4, a, 16.6, b]; // map look → asphalt look
+  const fade = ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, 1];
+  const lineL = (id, filter, paint, minzoom = 12.6, sort = rank) => add({ id, type: 'line', source: src, 'source-layer': 'transportation', minzoom, filter, layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint }, before);
+  for (const [sfx, f, sort] of [['', ground, rank], ['-br', bridge, ['+', rank, ['*', 10, ['to-number', ['get', 'layer'], 1]]]]]) {
+    // footpath + kerb (casing) under every road of the group, then the road surface on top: junctions merge cleanly
+    lineL('nv-road-edge' + sfx, f, { 'line-color': blend(caseMap, P.walk), 'line-width': wpx(['+', width, ['*', 2, walk]], 1.6), 'line-opacity': fade }, 12.6, sort);
+    if (sfx) lineL('nv-road-kerbc' + sfx, f, { 'line-color': blend(caseMap, P.aspC), 'line-width': wpx(width, 1.6), 'line-opacity': fade }, 12.6, sort);
+    lineL('nv-road' + sfx, f, { 'line-color': blend(fillMap, P.asp), 'line-width': wpx(width), 'line-opacity': fade }, 12.6, sort);
+  }
+  const mark = ['interpolate', ['exponential', 2], ['zoom'], 16, 1, 19, 2.6], show = ['interpolate', ['linear'], ['zoom'], 15.8, 0, 16.6, 1];
+  const both = ground, big = ['match', cls, ['motorway', 'trunk', 'primary', 'secondary'], true, false];
   // white edge lines on both kerbs (a line drawn with a gap the width of the road)
-  add({ id: 'nv-road-kerb', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: ['all', roads, ['!=', ['get', 'class'], 'service']], paint: { 'line-color': '#f4f4f0', 'line-width': mark, 'line-gap-width': px(['-', width, 1.1]), 'line-opacity': .95 } }, before);
+  lineL('nv-road-kerb', ['all', both, ['!=', cls, 'service']], { 'line-color': P.w, 'line-width': mark, 'line-gap-width': mpx(['-', width, 1.1]), 'line-opacity': show }, 15.8);
   // divided roads: Thailand drives on the left, so the median (right-hand) edge line is yellow
-  add({ id: 'nv-road-med', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: ['all', roads, ow, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false]], paint: { 'line-color': '#f2c230', 'line-width': mark, 'line-offset': px(['-', ['/', width, 2], .55]) } }, before);
+  lineL('nv-road-med', ['all', both, ow, ['!', ramp], big], { 'line-color': P.y, 'line-width': mark, 'line-offset': mpx(['-', ['/', width, 2], .55]), 'line-opacity': show }, 15.8);
   // yellow centre line on two-way roads
-  add({ id: 'nv-road-ctr', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: ['all', roads, ['!', ow], ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor'], true, false]], paint: { 'line-color': '#f2c230', 'line-width': mark } }, before);
+  lineL('nv-road-ctr', ['all', both, ['!', ow], ['match', cls, ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor'], true, false]], { 'line-color': P.y, 'line-width': mark, 'line-opacity': show }, 15.8);
   // dashed white lane dividers: divider i sits i lanes from the left kerb; on two-way roads the middle one is the yellow line above
   for (let i = 1; i <= 5; i++) {
     const half = ['/', lanes, 2];
-    add({ id: 'nv-lane' + i, type: 'line', source: src, 'source-layer': 'transportation', minzoom: 16, filter: ['all', roads, ['>', lanes, i], ['any', ow, ['!=', i, half]]],
-      paint: { 'line-color': '#ffffff', 'line-width': mark, 'line-dasharray': [3, 4], 'line-offset': px(['*', ['-', i, half], LANE_M]), 'line-opacity': .9 } }, before);
+    lineL('nv-lane' + i, ['all', both, ['>', lanes, i], ['any', ow, ['!=', i, half]]], { 'line-color': P.w, 'line-width': mark, 'line-dasharray': [3, 4], 'line-offset': mpx(['*', ['-', i, half], LANE_M]), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 16.8, .9] }, 16);
   }
-  // every soi / street named when zoomed in
+  // road names: highways and main roads from far out, every soi when close
   const font = ((st.layers.find(l => l.type === 'symbol' && l.layout && l.layout['text-font']) || {}).layout || {})['text-font'] || ['Noto Sans Regular'];
-  add({ id: 'nv-road-name', type: 'symbol', source: src, 'source-layer': 'transportation_name', minzoom: 15, filter: ['match', ['get', 'class'], ['minor', 'service', 'tertiary', 'secondary', 'primary', 'trunk'], true, false],
-    layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:th'], ['get', 'name'], ['get', 'name:latin']], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11, 19, 15], 'text-max-angle': 30, 'symbol-spacing': 260, 'text-pitch-alignment': 'viewport', 'text-rotation-alignment': 'map', 'text-padding': 4 },
-    paint: { 'text-color': '#ffffff', 'text-halo-color': dk ? '#11151a' : '#2c3037', 'text-halo-width': 1.6 } });
+  for (const [n, z, c] of [['a', 12, ['motorway', 'trunk', 'primary']], ['b', 13, ['secondary']], ['c', 14, ['tertiary']], ['d', 15.5, ['minor', 'service']]])
+    add({ id: 'nv-road-name' + n, type: 'symbol', source: src, 'source-layer': 'transportation_name', minzoom: z, filter: ['match', cls, c, true, false],
+      layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:th'], ['get', 'name'], ['get', 'name:latin'], ['get', 'ref']], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 16, 13, 19, 15.5], 'text-max-angle': 30, 'symbol-spacing': 300, 'text-pitch-alignment': 'viewport', 'text-rotation-alignment': 'map', 'text-padding': 6 },
+      paint: { 'text-color': dk ? P.txt : blend(P.txt, '#ffffff'), 'text-halo-color': dk ? P.halo : blend(P.halo, '#2c3037'), 'text-halo-width': 1.6 } });
+  // the style's own road lines and labels make way for ours (tunnels, railways and paths stay)
   for (const l of st.layers) {
     if (l.id.startsWith('nv-')) continue;
     if (l.type === 'symbol' && l['source-layer'] === 'transportation_name') { try { m.setLayoutProperty(l.id, 'visibility', 'none'); } catch (e) {} }
-    if (l.type === 'line' && l['source-layer'] === 'transportation' && /bridge/i.test(l.id)) { try { m.setLayerZoomRange(l.id, l.minzoom || 0, 13); } catch (e) {} }
+    if (l.type === 'line' && l['source-layer'] === 'transportation' && !/tunnel|rail|transit|path|track|pier|ferry|aerial|cable/i.test(l.id)) { try { m.setLayerZoomRange(l.id, l.minzoom || 0, 13.4); } catch (e) {} }
   }
   NV.roadLat = lat;
 }
@@ -3928,15 +3986,16 @@ function nvDrawOsm() {
 function nvOsmLayers(m, add, before) { // same look as the estimated roads, but lane count and direction split from the OSM tags
   const lat = m.getCenter().lat, k = 1 / (78271.52 * Math.cos(lat * DEG));
   const px = (e, a = 0) => ['interpolate', ['exponential', 2], ['zoom'], 12, ['+', ['*', e, k * 2 ** 12], a], 22, ['+', ['*', e, k * 2 ** 22], a]];
-  const mark = ['interpolate', ['exponential', 2], ['zoom'], 15, 1, 19, 2.6], W = ['get', 'W'], dk = nvDark();
-  add({ id: 'nv-o-edge', type: 'line', source: 'nv-osm', minzoom: 13, layout: { 'line-join': 'round' }, paint: { 'line-color': dk ? '#1d2127' : '#4c5058', 'line-width': px(W, 2), 'line-opacity': NV.sat ? .55 : 1 } }, before);
-  add({ id: 'nv-o-road', type: 'line', source: 'nv-osm', minzoom: 13, layout: { 'line-join': 'round' }, paint: { 'line-color': dk ? '#3a3f47' : '#6b7079', 'line-width': px(W), 'line-opacity': NV.sat ? .55 : 1 } }, before);
-  add({ id: 'nv-o-kerb', type: 'line', source: 'nv-osm', minzoom: 15, paint: { 'line-color': '#f4f4f0', 'line-width': mark, 'line-gap-width': px(['-', W, 1.1]) } }, before);
-  add({ id: 'nv-o-med', type: 'line', source: 'nv-osm', minzoom: 15, filter: ['all', ['==', ['get', 'ow'], 1], ['>=', ['get', 'L'], 2]], paint: { 'line-color': '#f2c230', 'line-width': mark, 'line-offset': px(['-', ['/', W, 2], .55]) } }, before);
+  const mark = ['interpolate', ['exponential', 2], ['zoom'], 16, 1, 19, 2.6], W = ['get', 'W'], dk = nvDark();
+  const op = ['interpolate', ['linear'], ['zoom'], 15.6, 0, 16.6, 1], wc = dk ? '#d9d9d2' : '#fbfbf6', yc = dk ? '#d6a62b' : '#f2c230';
+  add({ id: 'nv-o-edge', type: 'line', source: 'nv-osm', minzoom: 15.6, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': dk ? '#555a62' : '#dedbd4', 'line-width': px(['+', W, 4.4], 1.6), 'line-opacity': op } }, before);
+  add({ id: 'nv-o-road', type: 'line', source: 'nv-osm', minzoom: 15.6, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': dk ? '#30353d' : '#6b727c', 'line-width': px(W), 'line-opacity': op } }, before);
+  add({ id: 'nv-o-kerb', type: 'line', source: 'nv-osm', minzoom: 15.8, paint: { 'line-color': wc, 'line-width': mark, 'line-gap-width': px(['-', W, 1.1]) } }, before);
+  add({ id: 'nv-o-med', type: 'line', source: 'nv-osm', minzoom: 15.8, filter: ['all', ['==', ['get', 'ow'], 1], ['>=', ['get', 'L'], 2]], paint: { 'line-color': yc, 'line-width': mark, 'line-offset': px(['-', ['/', W, 2], .55]) } }, before);
   for (let i = 1; i <= 8; i++) { // divider i: i lanes in from the left kerb of the way's direction; the forward/backward split is the yellow centre line
     const off = px(['-', ['*', i, LANE_M], ['/', ['-', W, 1], 2]]);
-    add({ id: 'nv-o-y' + i, type: 'line', source: 'nv-osm', minzoom: 15, filter: ['all', ['==', ['get', 'ow'], 0], ['==', ['get', 'fw'], i], ['>', ['get', 'L'], i]], paint: { 'line-color': '#f2c230', 'line-width': mark, 'line-offset': off } }, before);
-    add({ id: 'nv-o-w' + i, type: 'line', source: 'nv-osm', minzoom: 16, filter: ['all', ['>', ['get', 'L'], i], ['any', ['==', ['get', 'ow'], 1], ['!=', ['get', 'fw'], i]]], paint: { 'line-color': '#ffffff', 'line-width': mark, 'line-dasharray': [3, 4], 'line-offset': off, 'line-opacity': .9 } }, before);
+    add({ id: 'nv-o-y' + i, type: 'line', source: 'nv-osm', minzoom: 15.8, filter: ['all', ['==', ['get', 'ow'], 0], ['==', ['get', 'fw'], i], ['>', ['get', 'L'], i]], paint: { 'line-color': yc, 'line-width': mark, 'line-offset': off } }, before);
+    add({ id: 'nv-o-w' + i, type: 'line', source: 'nv-osm', minzoom: 16, filter: ['all', ['>', ['get', 'L'], i], ['any', ['==', ['get', 'ow'], 1], ['!=', ['get', 'fw'], i]]], paint: { 'line-color': wc, 'line-width': mark, 'line-dasharray': [3, 4], 'line-offset': off, 'line-opacity': .9 } }, before);
   }
 }
 
@@ -3950,7 +4009,10 @@ function nvSat() {
     const before = (ls.find(l => (l.type === 'line' && /road|highway|transport|tunnel|bridge|street/i.test(l.id + (l['source-layer'] || ''))) || l.type === 'fill-extrusion' || l.type === 'symbol' || l.id.startsWith('nv-')) || {}).id;
     m.addLayer({ id: 'nv-sat', type: 'raster', source: 'nv-sat', paint: { 'raster-opacity': 1, 'raster-saturation': -.05, 'raster-contrast': .05, 'raster-fade-duration': 150 } }, before);
   }
-  for (const id of ['nv-road', 'nv-road-edge', 'nv-o-road', 'nv-o-edge']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 14, NV.sat ? .55 : 1]);
+  const o = NV.sat ? .55 : 1;
+  for (const id of ['nv-road', 'nv-road-edge']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o]);
+  for (const id of ['nv-road-br', 'nv-road-edge-br', 'nv-road-kerbc-br']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o, 16.4, o, 17.2, 0]);
+  for (const id of ['nv-o-road', 'nv-o-edge']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 15.6, 0, 16.6, NV.sat ? .55 : 1]);
   // on photos, minor road fills are drawn see-through so the real streets show; major roads and names stay
   for (const l of ls) if (l.type === 'line' && /minor|service|track|path/i.test(l.id)) { try { m.setPaintProperty(l.id, 'line-opacity', NV.sat ? .35 : 1); } catch (e) {} }
   const b = $('navsat'); if (b) { b.setAttribute('aria-pressed', String(!!NV.sat)); b.title = b.ariaLabel = NV.sat ? 'แผนที่ถนน' : 'ภาพดาวเทียม'; }
@@ -3976,13 +4038,13 @@ function nvGPS() {
 let nvSeq = 0;
 async function nvPlan() {
   const seq = ++nvSeq; $('navroute').innerHTML = ''; $('navbtns').hidden = true; NV.R = null; nvDrawRoute();
-  if (!NV.to) { nvMsg('เลือกปลายทาง แล้วระบบจะหาเส้นทางขับรถให้'); return; }
+  if (!NV.to) { nvMsg('เลือกปลายทาง แล้วระบบจะหาเส้นทางให้'); return; }
   nvMsg('กำลังหาเส้นทาง…');
   let from = NV.from; if (!from) { from = await nvGPS(); if (!from) { nvMsg('อ่านตำแหน่ง GPS ไม่ได้ — อนุญาตการเข้าถึงตำแหน่ง หรือพิมพ์ต้นทางเอง', true); return; } NV.gpsFrom = from; }
   if (!(await nvEnsureMap())) return;
   const rt = await nvFetchRoute(from, NV.to); if (seq !== nvSeq) return;
   if (!rt) { nvMsg('หาเส้นทางไม่สำเร็จ (เซิร์ฟเวอร์ OSRM ไม่ตอบ) ลองอีกครั้ง', true); return; }
-  nvMsg(''); NV.R = nvBuild(rt); NV.R.from = from; NV.bridges.size && nvMatchBridges();
+  nvMsg(rt.loose ? 'หาเส้นทางเลี่ยงทางด่วน/มอเตอร์เวย์ไม่ได้ เส้นทางนี้อาจผ่านทางที่มอเตอร์ไซค์ห้ามขึ้น ระวังด้วย' : ''); NV.R = nvBuild(rt); NV.R.from = from; NV.bridges.size && nvMatchBridges();
   nvDrawRoute(); nvOverview(); nvDest(); nvSheet(); $('navbtns').hidden = false;
   setTimeout(nvScanBridges, 1500); nvLanesFetch(0);
 }
@@ -3998,7 +4060,7 @@ function nvFacts() {
 }
 function nvSheet() {
   const R = NV.R, big = [...R.steps].filter(s => s.name).sort((a, b) => b.len - a.len).slice(0, 2).map(s => s.name);
-  $('navroute').innerHTML = `<div class="nvsum"><span class="t">${fmtDur(R.dur)}</span><span class="d">${fmtD(R.len)} · ถึง ${nvClock(R.dur)} น.</span>${big.length ? `<span class="via">ผ่าน ${big.map(esc).join(' และ ')}</span>` : ''}</div>
+  $('navroute').innerHTML = `<div class="nvsum"><span class="t">${fmtDur(R.dur)}</span><span class="d">${fmtD(R.len)} · ถึง ${nvClock(R.dur)} น.</span>${R.tm === 'moto' ? '<span class="via">🛵 เลี่ยงทางด่วนและมอเตอร์เวย์ (มอเตอร์ไซค์ห้ามขึ้น)</span>' : ''}${big.length ? `<span class="via">ผ่าน ${big.map(esc).join(' และ ')}</span>` : ''}</div>
     <div class="nvfacts" id="nvfacts"></div>
     <ol class="nvsteps">${R.steps.map((s, i) => `<li data-i="${i}">${arrowSVG(stepAng(s), 26, 2.4)}<span>${esc(s.text)}${s.ints.length > 2 ? `<em>ผ่าน ${s.ints.length - 1} ทางแยก</em>` : ''}</span><small>${s.len > 0 && s.type !== 'arrive' ? fmtD(s.len) : ''}</small></li>`).join('')}</ol>`;
   nvFacts();
@@ -4020,9 +4082,9 @@ async function openNav(pre) {
   if (pre.to !== undefined) { NV.to = pre.to; $('navto').value = pre.to ? pre.to.name : ''; }
   if (pre.from !== undefined) { NV.from = pre.from; $('navfrom').value = pre.from ? pre.from.name : ''; }
   const ok = await nvEnsureMap(); if (!ok) return;
-  if (nvDark() !== NV.styleDark) { NV.styleDark = nvDark(); NV.map.setStyle(NV_STYLE(NV.styleDark)); }
+  nvApplyMode(); nvModeBtn(); nvTmBtns();
   NV.map.resize();
-  if (NV.to && (!NV.R || pre.to !== undefined || pre.from !== undefined)) nvPlan(); else if (!NV.to) { nvMsg('เลือกปลายทาง แล้วระบบจะหาเส้นทางขับรถให้'); setTimeout(() => $('navto').focus(), 50); }
+  if (NV.to && (!NV.R || pre.to !== undefined || pre.from !== undefined)) nvPlan(); else if (!NV.to) { nvMsg('เลือกปลายทาง แล้วระบบจะหาเส้นทางให้'); setTimeout(() => $('navto').focus(), 50); }
 }
 function closeNav() { nvStop(); $('nav').hidden = true; document.body.style.overflow = ''; }
 function planEnds() { // the planner's choices, as navigation ends
@@ -4069,16 +4131,16 @@ async function nvReroute(p) {
 function nvTick(t) {
   if (!NV.on) return; const R = NV.R, dt = Math.min(.25, (t - NV.last) / 1000); NV.last = t;
   if (NV.sim && !NV.paused) { // simulated driving: cruise, slow down for turns, faster on expressways
-    const k = nvNextStep(), toTurn = k >= 0 ? R.steps[k].s - NV.s : 1e9, fast = inIv(R.tolls, NV.s), base = fast ? 85 : 48;
-    const v = base * Math.max(.35, Math.min(1, toTurn / 160)); NV.kmh += (v - NV.kmh) * Math.min(1, dt * 1.5); NV.s = Math.min(R.len, NV.s + NV.kmh / 3.6 * dt * NV.simSpd);
+    const k = nvNextStep(), toTurn = k >= 0 ? R.steps[k].s - NV.s : 1e9, fast = inIv(R.tolls, NV.s), base = R.tm === 'walk' ? 5 : fast ? 85 : R.tm === 'moto' ? 42 : 48;
+    const v = R.tm === 'walk' ? base : base * Math.max(.35, Math.min(1, toTurn / 160)); NV.kmh += (v - NV.kmh) * Math.min(1, dt * 1.5); NV.s = Math.min(R.len, NV.s + NV.kmh / 3.6 * dt * NV.simSpd);
   } else if (NV.sim) NV.kmh = 0;
   NV.dispS += (NV.s - NV.dispS) * Math.min(1, dt * (NV.sim ? 12 : 2.5));
   const onRoute = !NV.offPos, p = onRoute ? nvLanePt(NV.dispS) : NV.offPos, b = onRoute ? rBrgAt(R, NV.dispS) : (NV.fix && NV.fix.hd != null ? NV.fix.hd : NV.brg);
   NV.brg = lerpAng(NV.brg, b, Math.min(1, dt * 3)); NV.pos = p;
   const elev = onRoute ? routeElev(NV.dispS) : 0;
   nvDrawCar(p, NV.brg, elev);
-  if (NV.follow) { const k = nvNextStep(), near = k >= 0 && R.steps[k].s - NV.s < 260 && R.steps[k].type !== 'arrive', z = 18.7 - Math.min(1, Math.max(0, (NV.kmh - 40) / 60)) * 1.1 + (near ? .5 : 0); NV.map.jumpTo({ center: p, bearing: NV.brg, pitch: 64, zoom: NV.map.getZoom() + (z - NV.map.getZoom()) * Math.min(1, dt * 1.5), padding: nvPad() }); }
-  if (!NV.tr || t - NV.tr > 450) { NV.tr = t; nvDrawRoute(); nvBanner(); nvCtx(); nvHud(); if ((R.laneTo || 0) - NV.s < 5000) nvLanesFetch(NV.s); }
+  if (NV.follow) { const k = nvNextStep(), near = k >= 0 && R.steps[k].s - NV.s < 260 && R.steps[k].type !== 'arrive', z = R.tm === 'walk' ? 19.3 : 18.7 - Math.min(1, Math.max(0, (NV.kmh - 40) / 60)) * 1.1 + (near ? .5 : 0); NV.map.jumpTo({ center: p, bearing: NV.brg, pitch: 64, zoom: NV.map.getZoom() + (z - NV.map.getZoom()) * Math.min(1, dt * 1.5), padding: nvPad() }); }
+  if (!NV.tr || t - NV.tr > 450) { NV.tr = t; nvDrawRoute(); nvBanner(); nvCtx(); nvHud(); if ((R.laneTo || 0) - NV.s < 5000) nvLanesFetch(NV.s); if (NV.mode === 'auto' && (!NV.modeT || t - NV.modeT > 60000)) { NV.modeT = t; nvApplyMode(); } }
   if (R.len - NV.s < 25) return nvArrive();
   NV.raf = requestAnimationFrame(nvTick);
 }
@@ -4089,7 +4151,7 @@ function nvNextStep() { const R = NV.R; if (!R) return -1; for (let i = 0; i < R
    flyovers to stay off; turn-lane data at junctions you go straight through; otherwise a sensible cruising lane. */
 const pickLane = (V, mod) => { const sd = sideOf(mod); return sd === 'ซ้าย' ? V[0] : sd === 'ขวา' ? V[V.length - 1] : V[Math.floor((V.length - 1) / 2)]; };
 function nvRecLane(x) {
-  const R = NV.R; if (!R) return null; const info = nvLaneInfo(x);
+  const R = NV.R; if (!R || R.tm === 'walk') return null; const info = nvLaneInfo(x);
   let st = null; for (const q of R.steps) if (q.s > x + 3 && q.type !== 'depart') { st = q; break; }
   const d = st ? st.s - x : 1e9, sd = st ? sideOf(st.mod) : '', turn = st && sd && (Math.abs(MODA[st.mod] ?? 0) >= 45 || /ramp|fork|end of road/.test(st.type));
   if (st && st.lanes && st.lanes.length && d < 550) { const V = st.lanes.map((l, i) => l.valid ? i : -1).filter(i => i >= 0); if (V.length) return { i: pickLane(V, st.mod), n: st.lanes.length, info, why: 'turn', st, d, V, lanes: st.lanes }; }
@@ -4097,7 +4159,7 @@ function nvRecLane(x) {
   if (turn && d < 450 && n >= 2) { const i = sd === 'ซ้าย' ? 0 : n - 1; return { i, n, info, why: 'turn', st, d, V: [i] }; }
   const sk = R.skip.find(q => q.s > x - 10 && q.s - x < 300); if (sk && n >= 2) { const i = sk.side === 'ขวา' ? 0 : n - 1; return { i, n, info, why: 'skip', d: sk.s - x, V: [i] }; }
   const xi = R.xs.find(q => q.s > x && q.s - x < 260 && q.lanes && q.lanes.length); if (xi) { const V = xi.lanes.map((l, i) => l.valid ? i : -1).filter(i => i >= 0); if (V.length) return { i: V[Math.floor((V.length - 1) / 2)], n: xi.lanes.length, info, why: 'cross', d: xi.s - x, V, lanes: xi.lanes }; }
-  return n >= 2 ? { i: Math.floor((n - 1) / 2), n, info, why: 'cruise', V: [...Array(n).keys()] } : null;
+  return n >= 2 ? { i: R.tm === 'moto' ? 0 : Math.floor((n - 1) / 2), n, info, why: 'cruise', V: [...Array(n).keys()] } : null; // motorcycles keep to the left lane
 }
 function nvLatAt(rl) { // metres right of the route line to the centre of the recommended lane (Thailand: our lanes are the left part of a two-way road)
   if (!rl) return 0; const tot = rl.info ? rl.info.L - rl.info.n + rl.n : rl.n; return -tot * LANE_M / 2 + (rl.i + .5) * LANE_M;
@@ -4115,19 +4177,21 @@ function nvLaneLine(a, b) { // route between a and b, drawn in the recommended l
   const out = a < L.a ? rSlice(NV.R, a, L.a) : []; for (let x = Math.max(a, L.a); x < Math.min(b, L.b); x += 6) out.push(nvLanePt(x)); out.push(nvLanePt(Math.min(b, L.b)));
   if (b > L.b) out.push(...rSlice(NV.R, L.b, b).slice(1)); return out;
 }
-function laneBar(lanes, want, rec, note) {
+function laneBar(lanes, want, rec, note, onc = 0) {
+  const back = onc > 0 ? '<b class="ydiv" aria-hidden="true"></b>' + Array.from({ length: Math.min(4, onc) }, () => `<i class="onc" title="เลนสวนทาง">${arrowSVG(0, 28, 2.2, 'style="transform:rotate(180deg)"')}</i>`).join('') : '';
   return lanes.map((l, i) => { const inds = l.indications && l.indications.length ? l.indications : ['straight'];
-    return `<i class="${l.valid ? 'on' : ''}${i === rec ? ' rec' : ''}">${inds.slice(0, 3).map((d, k) => arrowSVG(MODA[d] ?? 0, 28, l.valid && (MODA[d] ?? 0) === want ? 3 : 2.2, k ? 'style="position:absolute"' : '')).join('')}</i>`; }).join('') + (note ? `<span class="lnote">${note}</span>` : '');
+    return `<i class="${l.valid ? 'on' : ''}${i === rec ? ' rec' : ''}">${inds.slice(0, 3).map((d, k) => arrowSVG(MODA[d] ?? 0, 28, l.valid && (MODA[d] ?? 0) === want ? 3 : 2.2, k ? 'style="position:absolute"' : '')).join('')}</i>`; }).join('') + back + (note ? `<span class="lnote">${note}</span>` : '');
 }
 function nvLanesHTML() { // the lane bar for the next turn or junction, with the lane to use marked
   const rl = nvRecLane(NV.s); if (!rl || rl.why === 'cruise' || rl.d > 900) return '';
-  const want = rl.st ? MODA[rl.st.mod] ?? 0 : 0;
-  if (rl.lanes) return laneBar(rl.lanes, want, rl.i, rl.why === 'cross' ? `ผ่านแยกข้างหน้า (อีก ${fmtD(rl.d)}) · ใช้เลน ${rl.i + 1} จากซ้าย` : '');
+  const want = rl.st ? MODA[rl.st.mod] ?? 0 : 0, onc = rl.info ? Math.max(0, rl.info.L - rl.info.n) : 0;
+  if (rl.lanes) return laneBar(rl.lanes, want, rl.i, rl.why === 'cross' ? `ผ่านแยกข้างหน้า (อีก ${fmtD(rl.d)}) · ใช้เลน ${rl.i + 1} จากซ้าย` : '', onc);
   const ind = rl.why === 'turn' && rl.st ? rl.st.mod : 'straight';
   const lanes = Array.from({ length: rl.n }, (_, i) => ({ indications: [rl.V.includes(i) ? ind : 'straight'], valid: rl.V.includes(i) }));
-  return laneBar(lanes, want, rl.i, `ถนนนี้ ${rl.n} เลน (ข้อมูล OpenStreetMap)`);
+  return laneBar(lanes, want, rl.i, onc ? `ฝั่งเรา ${rl.n} เลน · สวนทาง ${onc} เลน (OpenStreetMap)` : `ถนนนี้ ${rl.n} เลน (ข้อมูล OpenStreetMap)`, onc);
 }
 function nvLaneHint() { // one plain sentence: which lane, and why
+  if (NV.R.tm === 'walk') return '';
   const rl = nvRecLane(NV.s);
   if (!rl) { // lane count unknown: still say which side to keep, like a co-driver would
     const k = nvNextStep(), st = k >= 0 && NV.R.steps[k]; if (!st || st.s - NV.s > 600 || st.type === 'arrive') return '';
@@ -4139,7 +4203,8 @@ function nvLaneHint() { // one plain sentence: which lane, and why
   if (rl.why === 'turn') return `⇢ อยู่${pos} (จาก ${rl.n} เลน) เพื่อ${rl.st ? rl.st.text.split(' เข้า ')[0] : 'เลี้ยว'}`;
   if (rl.why === 'skip') return `⇢ อยู่${pos} ไม่ต้องขึ้นสะพาน`;
   if (rl.why === 'cross') return `⇢ ตรงไปผ่านแยก ใช้${pos}`;
-  return rl.n >= 2 ? `ถนนนี้ ${rl.n} เลน · แนะนำ${pos}` : '';
+  const onc = rl.info ? rl.info.L - rl.info.n : 0, rd = onc > 0 ? `ฝั่งเรา ${rl.n} เลน (ขวาของเส้นเหลืองเป็นเลนสวนทาง ${onc} เลน)` : `ถนนนี้ ${rl.n} เลน`;
+  return rl.n >= 2 ? `${rd} · ${NV.R.tm === 'moto' ? 'มอเตอร์ไซค์ชิดซ้าย ใช้' : 'แนะนำ'}${pos}` : onc > 0 ? `${rd} · ห้ามแซงล้ำเส้นเหลือง` : '';
 }
 function nvBanner(force) {
   const R = NV.R, k = nvNextStep(); if (!R) return; const st = k >= 0 ? R.steps[k] : R.steps[R.steps.length - 1], dist = Math.max(0, st.s - NV.s);
@@ -4200,6 +4265,10 @@ $('navend').onclick = nvStop;
 $('navdone').onclick = () => { $('navarrive').hidden = true; nvStop(); };
 $('navover').onclick = () => { if (!NV.on) return nvOverview(); nvFollow(false); nvOverview(NV.s); };
 $('navrec').onclick = () => nvFollow(true);
+$('navnight').onclick = () => { NV.mode = { auto: 'day', day: 'night', night: 'auto' }[NV.mode]; try { localStorage.setItem('nav-night', NV.mode); } catch (e) {} nvModeBtn(); nvApplyMode(); nvToast('โหมดแผนที่: ' + NV_MODES[NV.mode][0]); };
+function nvTmBtns() { document.querySelectorAll('#navtm [data-tm]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tm === NV.tm))); }
+$('navtm').onclick = e => { const b = e.target.closest('[data-tm]'); if (!b || NV.on || b.dataset.tm === NV.tm) return; NV.tm = b.dataset.tm; try { localStorage.setItem('nav-tm', NV.tm); } catch (x) {} nvTmBtns(); if (NV.to) nvPlan(); };
+nvModeBtn(); nvTmBtns();
 $('navsat').onclick = () => { NV.sat = !NV.sat; try { localStorage.setItem('nav-sat', NV.sat ? '1' : '0'); } catch (e) {} nvSat(); };
 $('navmute').onclick = () => { NV.muted = !NV.muted; try { localStorage.setItem('nav-mute', NV.muted ? '1' : '0'); } catch (e) {} if (NV.muted) try { speechSynthesis.cancel(); } catch (e) {} nvMuteBtn(); };
 $('navspd').onclick = () => { NV.simSpd = { 1: 2, 2: 4, 4: 8, 8: 1 }[NV.simSpd]; $('navspd').textContent = NV.simSpd + '×'; };

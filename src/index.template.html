@@ -102,14 +102,15 @@
     <button id="tabNav" type="button" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 20l7-3.2 7 3.2z"/></svg>นำทาง</button>
   </nav>
 </div>
-<div class="nav" id="nav" hidden aria-label="นำทางขับรถ">
+<div class="nav" id="nav" hidden aria-label="นำทาง">
   <div id="navmap"></div>
   <section class="navsetup" id="navsetup" aria-label="ตั้งค่าการนำทาง">
-    <div class="navhd"><button class="ibtn" id="navclose" type="button" aria-label="ปิดการนำทาง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b>นำทางด้วยรถยนต์</b></div>
+    <div class="navhd"><button class="ibtn" id="navclose" type="button" aria-label="ปิดการนำทาง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b>นำทาง</b></div>
     <div class="navfields">
       <div class="field"><label class="sr" for="navfrom">ต้นทาง</label><span class="mk" aria-hidden="true"></span><input id="navfrom" type="text" placeholder="ตำแหน่งของฉัน (GPS)" autocomplete="off"><ul class="sugg" id="navfromList" hidden></ul></div>
       <div class="field dst"><label class="sr" for="navto">ปลายทาง</label><span class="mk" aria-hidden="true"></span><input id="navto" type="text" placeholder="จะไปที่ไหน?" autocomplete="off"><ul class="sugg" id="navtoList" hidden></ul></div>
     </div>
+    <div class="modes navtm" id="navtm" role="group" aria-label="เดินทางโดย"><button type="button" class="mbtn" data-tm="car">🚗 รถยนต์</button><button type="button" class="mbtn" data-tm="moto">🛵 มอเตอร์ไซค์</button><button type="button" class="mbtn" data-tm="walk">🚶 เดิน</button></div>
     <div class="navmsg" id="navmsg"></div>
     <div class="navroute" id="navroute"></div>
     <div class="navbtns" id="navbtns" hidden><button class="btn primary big" id="navgo" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z" fill="currentColor"/></svg>เริ่มนำทาง</button><button class="btn soft big" id="navsim" type="button" title="จำลองการขับตามเส้นทาง (ไม่ใช้ GPS)">▶ จำลองขับ</button></div>
@@ -120,6 +121,7 @@
   <div class="navside" id="navside">
     <button id="navmute" type="button" aria-label="เสียงนำทาง" aria-pressed="false">🔊</button>
     <button id="navsat" type="button" aria-label="ภาพดาวเทียม" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+    <button id="navnight" type="button" aria-label="โหมดแผนที่" aria-pressed="false">◐</button>
     <button id="navover" type="button" aria-label="ดูภาพรวมเส้นทาง"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
     <button id="navrec" type="button" aria-label="กลับไปตามรถ" hidden><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2 4.5 20.3l.7.7L12 18l6.8 3 .7-.7z" fill="currentColor"/></svg></button>
   </div>

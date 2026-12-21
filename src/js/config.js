@@ -3,5 +3,6 @@
 const CONFIG = Object.assign({
   LONGDO_KEY: '',
   SNAP_HOSTS: ['https://router.project-osrm.org', 'https://routing.openstreetmap.de/routed-car'],
+  FOOT_HOSTS: ['https://routing.openstreetmap.de/routed-foot'],
   OVERPASS: ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
 }, window.CONFIG || {});

@@ -565,3 +565,7 @@ button{cursor:pointer}
 .nonav [data-quick="nav"],.nonav [data-drive]{display:none!important}.nonav .quick{grid-template-columns:1fr}
 .nblanes i.rec{opacity:1;background:#2B7FFF;box-shadow:0 0 0 2px #fff inset}
 .nblanes i{transition:background .25s}
+.nav.night{background:#151b24;--surface:#1f2631;--surface-2:#2a3341;--ink:#e7ecf2;--ink-2:#a9b3c0;--ink-3:#7d8896;--line:#364152;color-scheme:dark}
+.navtm{margin:2px 0 0}
+.nblanes .ydiv{flex:none;width:4px;align-self:stretch;margin:2px 3px;border-radius:2px;background:#f2c230}
+.nblanes i.onc{opacity:.3;background:rgba(255,77,61,.25)!important;box-shadow:none!important}
