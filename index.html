@@ -16,6 +16,7 @@ window.CONFIG = {
 </script>
 <script src="config.js"></script>
 <meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <title>Next Route</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3831,7 +3832,7 @@ async function nvEnsureMap() {
   await wait(9000);
   if (!NV.styleOk && !fell) { fell = true; NV.map.setStyle(NV_FALLBACK); await wait(6000); }
   try { nvLayers(); } catch (e) { $('navloading').hidden = true; nvMsg('แสดงแผนที่ 3 มิติไม่สำเร็จ ลองใหม่อีกครั้ง', true); return false; }
-  NV.ready = true; $('navloading').hidden = true;
+  NV.ready = true; $('navloading').hidden = true; nv3Load();
   NV.map.on('style.load', () => { nvLayers(); nvDrawRoute(); nvDrawBridges(); nvDrawOsm(); }); // after a theme switch
   NV.map.on('idle', () => { const t = performance.now(); if (t - NV.lastIdle > 700) { NV.lastIdle = t; nvScanBridges(); } });
   NV.map.on('dragstart', e => { if (e.originalEvent && NV.on) nvFollow(false); });
@@ -3864,7 +3865,7 @@ function nvLayers() {
   add({ id: 'nv-car', type: 'fill-extrusion', source: 'nv-car', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false } });
   try { m.setLight({ anchor: 'viewport', color: nvDark() ? '#b9c6ff' : '#ffffff', intensity: nvDark() ? .25 : .38, position: [1.3, 200, 40] }); } catch (e) {}
   try { m.setSky({ 'sky-color': nvDark() ? '#0d1b2a' : '#9cc7f2', 'horizon-color': nvDark() ? '#24344a' : '#e9f2fb', 'fog-color': nvDark() ? '#1a2432' : '#eef3f7', 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .85, 'atmosphere-blend': .8 }); } catch (e) {}
-  nvSat();
+  nvSat(); nv3Add();
   // a little more realism: lift the style's own 3D buildings slightly translucent so the route behind stays readable
   for (const l of st.layers) if (l.type === 'fill-extrusion' && !l.id.startsWith('nv-')) { try { m.setPaintProperty(l.id, 'fill-extrusion-opacity', .82); } catch (e) {} }
 }
@@ -3913,9 +3914,44 @@ function nvDrawArrow() { // white turn arrow painted on the road at the next man
   m.getSource('nv-arrow').setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } });
   m.getSource('nv-arrowhead').setData(poly([...head, head[0]], {}));
 }
+/* ---------- 3D vehicle: low-poly car / scooter / walker modelled in Blender (assets/models/*.glb), drawn with three.js.
+   If three.js or a model cannot load, the flat chevron below is used instead. ---------- */
+const NV3 = { st: 0, T: null, models: {}, cur: null };
+async function nv3Load() {
+  if (NV3.st) return; NV3.st = 1;
+  try {
+    const T = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), ld = new GLTFLoader();
+    const get = f => new Promise((res, rej) => ld.load('assets/models/' + f, g => res(g.scene), undefined, rej));
+    const [car, moto, walk] = await Promise.all(['car.glb', 'moto.glb', 'walk.glb'].map(get));
+    NV3.T = T; NV3.models = { car, moto, walk }; NV3.st = 2; nv3Add();
+  } catch (e) { NV3.st = 3; }
+}
+function nv3Add() {
+  const m = NV.map; if (NV3.st !== 2 || !m || !NV.ready || m.getLayer('nv-car3d')) return; const T = NV3.T;
+  m.addLayer({ id: 'nv-car3d', type: 'custom', renderingMode: '3d',
+    onAdd(map, gl) {
+      this.cam = new T.Camera(); this.scene = new T.Scene();
+      this.hemi = new T.HemisphereLight(0xffffff, 0x8a8f99, 2.4); this.sun = new T.DirectionalLight(0xffffff, 2); this.sun.position.set(-3, 8, 5); this.scene.add(this.hemi, this.sun);
+      this.objs = {}; for (const k in NV3.models) { const o = NV3.models[k].clone(); o.visible = false; this.scene.add(o); this.objs[k] = o; }
+      this.r = new T.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true }); this.r.autoClear = false;
+    },
+    render(gl, mx) {
+      const c = NV3.cur; for (const k in this.objs) this.objs[k].visible = !!c && k === c.k; if (!c) return;
+      const mc = maplibregl.MercatorCoordinate.fromLngLat(c.p, c.elev), s = mc.meterInMercatorCoordinateUnits() * c.f;
+      // glTF is Y-up and faces -Z; turn it upright on the map, facing north, then to the heading
+      const M = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(s, -s, s)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2)).multiply(new T.Matrix4().makeRotationY(-c.brg * DEG));
+      const d = nvDark(); this.hemi.intensity = d ? 1.5 : 2.4; this.sun.intensity = d ? .9 : 2;
+      this.cam.projectionMatrix = new T.Matrix4().fromArray(mx).multiply(M); this.r.resetState(); this.r.render(this.scene, this.cam);
+    } });
+}
 function nvDrawCar(p, brg, elev) {
   const m = NV.map; if (!m || !m.getSource('nv-car')) return;
   const mpp = 78271.52 * Math.cos(p[1] * DEG) / 2 ** m.getZoom(), f = Math.max(NV.R && NV.R.tm === 'walk' ? .6 : 1, (NV.R && NV.R.tm === 'walk' ? 40 : 64) * mpp / 6), rot = (x, y) => { const a = brg * DEG; return offLL(p, (x * Math.cos(a) + y * Math.sin(a)) * f, (-x * Math.sin(a) + y * Math.cos(a)) * f); };
+  if (NV3.st === 2 && m.getLayer('nv-car3d')) { // 3D model, scaled up when zoomed out so it stays easy to see (Amap-style)
+    const tm = (NV.R && NV.R.tm) || 'car', want = { car: [72, 4.6], moto: [52, 1.9], walk: [44, 1.7] }[tm];
+    NV3.cur = { k: tm, p, brg, elev, f: Math.max(1, want[0] * mpp / want[1]) }; m.getSource('nv-car').setData(nvEmpty);
+    m.getSource('nv-halo').setData(elev > .5 ? nvEmpty : { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: p } }); return;
+  }
   const P = pts => pts.map(([x, y]) => rot(x, y)), ring = pts => { const r = P(pts); r.push(r[0]); return r; };
   const outer = [[0, 3.1], [2.45, -2.7], [0, -1.35], [-2.45, -2.7]], inner = [[0, 2.35], [1.75, -1.95], [0, -.85], [-1.75, -1.95]];
   const car = [ // a raised navigation chevron: white rim, blue body, darker nose ridge — readable at any pitch, rides on bridge decks
@@ -4176,6 +4212,7 @@ function nvStart(sim) {
   nvDrawRoute(); nvBanner(true);
 }
 function nvStop() {
+  NV3.cur = null; if (NV.map) NV.map.triggerRepaint();
   NV.on = false; cancelAnimationFrame(NV.raf); if (NV.watch != null) navigator.geolocation.clearWatch(NV.watch); NV.watch = null;
   try { NV.wake && NV.wake.release(); } catch (e) {} NV.wake = null; try { speechSynthesis.cancel(); } catch (e) {}
   $('nav').classList.remove('driving'); $('navctx').hidden = true; $('navdemo').hidden = true;
