@@ -348,8 +348,8 @@ function nvDrawRoute() {
   const tun = mergeIv(R.tunnels.concat((R.tunOn || []).map(b => [b.s0, b.s1]))).filter(v => v[1] > s0).map(v => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rSlice(R, Math.max(v[0], s0), v[1]) } }));
   m.getSource('nv-tun').setData(fc(tun.filter(f => f.geometry.coordinates.length > 1)));
   // the route on a bridge: a blue band lying on the deck
-  const rib = [];
-  for (const b of R.bridgeOn) { if (b.s1 < s0) continue; for (let s = Math.max(b.s0, s0); s < b.s1; s += 6) { const e = Math.min(b.s1, s + 6), a = rPoint(R, s).p, z = rPoint(R, e).p, h = brHAt(b, (s + e) / 2); rib.push(poly(quad(a, z, -2.6, 2.6), { c: '#2B7FFF', b: h + .06, h: h + .4 })); } }
+  const rib = []; // band height = highest deck point nearby: the deck is built in steps, so it never pokes through the band
+  for (const b of R.bridgeOn) { if (b.s1 < s0) continue; for (let s = Math.max(b.s0, s0); s < b.s1; s += 6) { const e = Math.min(b.s1, s + 6), a = rPoint(R, s).p, z = rPoint(R, e).p, h = Math.max(brHAt(b, s - 7), brHAt(b, s), brHAt(b, e), brHAt(b, e + 7)); rib.push(poly(quad(a, z, -2.6, 2.6), { c: '#2B7FFF', b: h + .05, h: h + .3 })); } }
   m.getSource('nv-ribbon').setData(fc(rib));
   // chevrons on the lane band ahead: the direction to follow, lane changes included
   const chev = []; if (NV.on) { const sc = Math.max(1, 2 ** (18.6 - m.getZoom())); for (let x = s0 + 14; x < Math.min(R.len - 5, s0 + 320); x += 16) { if (routeElev(x) > .5) continue; const p = nvLanePt(x), q = nvLanePt(x + 2), br = nBrg(p, q), L = .9 * sc, W = .75 * sc; chev.push(poly([rPointAlong(p, br, L), rPointAlong(p, br + 125, W * 1.6), p, rPointAlong(p, br - 125, W * 1.6), rPointAlong(p, br, L)], {})); } }
