@@ -226,21 +226,48 @@ function quad(a, b, w0, w1, br) { // polygon strip piece between a and b, from w
   const o = (p, w) => offLL(p, nx * w, ny * w); return [o(a, w0), o(b, w0), o(b, w1), o(a, w1), o(a, w0)];
 }
 const poly = (ring, props) => ({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [ring] } });
+function brPts(b, step) { // points along a bridge: every original vertex (so curves are kept) plus one every `step` m
+  const xs = [...b.cum]; for (let x = step; x < b.len; x += step) xs.push(x); xs.sort((p, q) => p - q);
+  const out = []; let seg = 0;
+  for (const x of xs) {
+    if (out.length && x - out[out.length - 1][1] < .6) continue;
+    while (seg < b.cum.length - 2 && b.cum[seg + 1] < x) seg++;
+    const a = b.ln[seg], c = b.ln[seg + 1], L = b.cum[seg + 1] - b.cum[seg], t = L ? Math.min(1, (x - b.cum[seg]) / L) : 0;
+    out.push([[a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t], x]);
+  }
+  for (let i = 0; i < out.length; i++) { // bearing at each point = average of the pieces on both sides (mitred joins, no gaps on curves)
+    const p0 = out[Math.max(0, i - 1)][0], p1 = out[Math.min(out.length - 1, i + 1)][0], bi = nBrg(p0, p1);
+    const bA = i > 0 ? nBrg(out[i - 1][0], out[i][0]) : bi, turn = angDiff(bA, bi) * DEG;
+    out[i][2] = bi; out[i][3] = 1 / Math.max(.7, Math.cos(turn));
+  }
+  return out;
+}
 function nvDrawBridges() {
   const m = NV.map; if (!m || !m.getSource('nv-deck')) return; const dark = nvDark(), deck = [], c = m.getCenter(), cp = [c.lng, c.lat];
-  const C = dark ? { deck: '#59626f', rail: '#7d8794', pil: '#4a525d', top: '#2f343b', trk: '#6d6a63', bal: '#4b4740', steel: '#aab2bd' } : { deck: '#cfd3d8', rail: '#eef0f2', pil: '#b4b9c1', top: '#6f7680', trk: '#e3ded4', bal: '#9c9385', steel: '#5d6670' };
+  const C = dark ? { deck: '#59626f', rail: '#7d8794', pil: '#4a525d', top: '#30353d', trk: '#6d6a63', bal: '#4b4740', steel: '#aab2bd', w: '#d9d9d2', y: '#d6a62b' }
+                 : { deck: '#cfd3d8', rail: '#eef0f2', pil: '#b4b9c1', top: '#6b727c', trk: '#e3ded4', bal: '#9c9385', steel: '#5d6670', w: '#fbfbf6', y: '#f2c230' };
   for (const b of NV.bridges.values()) {
-    if (b.kind !== 'bridge' || nHav(b.ln[0], cp) > 5000) continue;
-    if (!b.rail && b.realW == null) { const mid = brSample(b, Math.max(1, b.len / 2))[1] || brSample(b, 1)[0]; let L = 0; if (mid) for (const q of NV.osmBr) { if (nProj(mid[0], q.a, q.b).d < 8 && (angDiff(q.brg, mid[2]) < 25 || angDiff(q.brg, (mid[2] + 180) % 360) < 25)) { L = q.L; break; } } if (L) b.realW = L * LANE_M + 1.6; }
-    const S = brSample(b, 10), hw = (b.realW || b.w) / 2, col = b.rail ? C.trk : C.deck;
+    if (b.kind !== 'bridge') continue; const dist = nHav(b.ln[0], cp); if (dist > 6000) continue;
+    if (!b.rail && b.realW == null) { const mid = brSample(b, Math.max(1, b.len / 2))[1] || brSample(b, 1)[0]; let L = 0; if (mid) for (const q of NV.osmBr) { if (nProj(mid[0], q.a, q.b).d < 8 && (angDiff(q.brg, mid[2]) < 25 || angDiff(q.brg, (mid[2] + 180) % 360) < 25)) { L = q.L; break; } } if (L) { b.realW = L * LANE_M + 1.6; b.realL = L; } }
+    const near = dist < 1800, S = brPts(b, near ? 6 : 14), hw = (b.realW || b.w) / 2, col = b.rail ? C.trk : C.deck;
+    const off = (i, w) => { const [p, , br, mf] = S[i]; return offLL(p, Math.cos(br * DEG) * w * mf, -Math.sin(br * DEG) * w * mf); };
+    const strip = (i, w0, w1, props) => deck.push(poly([off(i, w0), off(i + 1, w0), off(i + 1, w1), off(i, w1), off(i, w0)], props));
+    const nL = b.realL || Math.max(1, Math.round((2 * hw - 1.6) / LANE_M)), lw = (2 * hw - 1.6) / nL, two = !b.oneway && nL >= 2;
+    let nextPil = 12;
     for (let i = 0; i < S.length - 1; i++) {
-      const a = S[i][0], z = S[i + 1][0], hm = b.hf((S[i][1] + S[i + 1][1]) / 2);
-      deck.push(poly(quad(a, z, -hw, hw), { c: col, b: Math.max(0, hm - 1.6), h: hm - .12 }));
-      if (!b.rail) deck.push(poly(quad(a, z, -hw + .5, hw - .5), { c: C.top, b: hm - .12, h: hm })); // asphalt surface
-      else { deck.push(poly(quad(a, z, -hw + .7, hw - .7), { c: C.bal, b: hm - .12, h: hm + .1 })); for (const r of [-2.3, -.85, .85, 2.3]) deck.push(poly(quad(a, z, r - .1, r + .1), { c: C.steel, b: hm + .1, h: hm + .3 })); } // ballast + rails (two tracks)
-      if (hm > 1.6) { deck.push(poly(quad(a, z, hw - .45, hw), { c: C.rail, b: hm, h: hm + 1 })); deck.push(poly(quad(a, z, -hw, -hw + .45), { c: C.rail, b: hm, h: hm + 1 })); }
-      if (i % 3 === 1 && hm > 3.2) { // pillar
-        const p = S[i][0], s2 = b.rail ? 1.1 : Math.min(1.6, b.w * .09) + .5; deck.push(poly(quad(offLL(p, 0, 0), rPointAlong(p, S[i][2], 1.4), -s2 * (b.w > 10 ? 2.4 : 1), s2 * (b.w > 10 ? 2.4 : 1)), { c: C.pil, b: 0, h: hm - 1.6 }));
+      const xm = (S[i][1] + S[i + 1][1]) / 2, hm = b.hf(xm);
+      strip(i, -hw, hw, { c: col, b: Math.max(0, hm - 1.6), h: hm - .12 });
+      if (!b.rail) {
+        strip(i, -hw + .5, hw - .5, { c: C.top, b: hm - .12, h: hm }); // asphalt surface
+        if (near && hm > .8) { // markings: white edges, dashed lane lines, yellow centre on two-way decks
+          const mk = (w, col2) => strip(i, w - .08, w + .08, { c: col2, b: hm, h: hm + .03 });
+          mk(-hw + .8, C.w); mk(hw - .8, two ? C.w : C.y);
+          for (let j = 1; j < nL; j++) { const w = -hw + .8 + j * lw; if (two && j === nL / 2) mk(w, C.y); else if (Math.floor(xm / 6) % 2 === 0) mk(w, C.w); }
+        }
+      } else { strip(i, -hw + .7, hw - .7, { c: C.bal, b: hm - .12, h: hm + .1 }); if (near) for (const r of [-2.3, -.85, .85, 2.3]) strip(i, r - .1, r + .1, { c: C.steel, b: hm + .1, h: hm + .3 }); } // ballast + rails (two tracks)
+      if (hm > 1.6) { strip(i, hw - .45, hw, { c: C.rail, b: hm, h: hm + 1 }); strip(i, -hw, -hw + .45, { c: C.rail, b: hm, h: hm + 1 }); }
+      if (S[i][1] >= nextPil && hm > 3.2) { // a pillar every ~30 m, under the middle of the deck
+        nextPil = S[i][1] + 30; const p = S[i][0], s2 = b.rail ? 1.1 : Math.min(1.2, hw * .18); deck.push(poly(quad(p, rPointAlong(p, S[i][2], 1.4), -s2 * (hw > 6 ? 2 : 1), s2 * (hw > 6 ? 2 : 1)), { c: C.pil, b: 0, h: hm - 1.6 }));
       }
     }
   }
@@ -300,7 +327,7 @@ function nvLayers() {
   add({ id: 'nv-arrowhead', type: 'fill', source: 'nv-arrowhead', paint: { 'fill-color': '#fff' } }, firstSym);
   add({ id: 'nv-man', type: 'circle', source: 'nv-man', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 17, 6], 'circle-color': '#fff', 'circle-stroke-color': '#0B4FB3', 'circle-stroke-width': 2, 'circle-pitch-alignment': 'map' } }, firstSym);
   add({ id: 'nv-halo', type: 'circle', source: 'nv-halo', paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 12, 8, 20, 60], 'circle-color': '#2B7FFF', 'circle-opacity': .18, 'circle-stroke-color': '#2B7FFF', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': .5, 'circle-pitch-alignment': 'map' } });
-  add({ id: 'nv-deck', type: 'fill-extrusion', source: 'nv-deck', minzoom: 12, paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true } });
+  add({ id: 'nv-deck', type: 'fill-extrusion', source: 'nv-deck', minzoom: 14, paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.8, 1], 'fill-extrusion-vertical-gradient': true } });
   add({ id: 'nv-ribbon', type: 'fill-extrusion', source: 'nv-ribbon', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 1 } });
   add({ id: 'nv-car', type: 'fill-extrusion', source: 'nv-car', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false } });
   try { m.setLight({ anchor: 'viewport', color: nvDark() ? '#b9c6ff' : '#ffffff', intensity: nvDark() ? .25 : .38, position: [1.3, 200, 40] }); } catch (e) {}
@@ -322,7 +349,7 @@ function nvDrawRoute() {
   m.getSource('nv-tun').setData(fc(tun.filter(f => f.geometry.coordinates.length > 1)));
   // the route on a bridge: a blue band lying on the deck
   const rib = [];
-  for (const b of R.bridgeOn) { if (b.s1 < s0) continue; for (let s = Math.max(b.s0, s0); s < b.s1; s += 6) { const e = Math.min(b.s1, s + 6), a = rPoint(R, s).p, z = rPoint(R, e).p, h = brHAt(b, (s + e) / 2); rib.push(poly(quad(a, z, -2.6, 2.6), { c: '#2B7FFF', b: h, h: h + .35 })); } }
+  for (const b of R.bridgeOn) { if (b.s1 < s0) continue; for (let s = Math.max(b.s0, s0); s < b.s1; s += 6) { const e = Math.min(b.s1, s + 6), a = rPoint(R, s).p, z = rPoint(R, e).p, h = brHAt(b, (s + e) / 2); rib.push(poly(quad(a, z, -2.6, 2.6), { c: '#2B7FFF', b: h + .06, h: h + .4 })); } }
   m.getSource('nv-ribbon').setData(fc(rib));
   // chevrons on the lane band ahead: the direction to follow, lane changes included
   const chev = []; if (NV.on) { const sc = Math.max(1, 2 ** (18.6 - m.getZoom())); for (let x = s0 + 14; x < Math.min(R.len - 5, s0 + 320); x += 16) { if (routeElev(x) > .5) continue; const p = nvLanePt(x), q = nvLanePt(x + 2), br = nBrg(p, q), L = .9 * sc, W = .75 * sc; chev.push(poly([rPointAlong(p, br, L), rPointAlong(p, br + 125, W * 1.6), p, rPointAlong(p, br - 125, W * 1.6), rPointAlong(p, br, L)], {})); } }
@@ -437,7 +464,7 @@ function nvRoads(m, st, add, before) {
   const bsort = ['+', rank, ['*', 10, ['to-number', ['get', 'layer'], 1]]];
   lineL('nv-road-edge-br', bridge, { 'line-color': blend(caseMap, P.aspC), 'line-width': wpx(width, 2.4), 'line-opacity': fade }, 12.6, bsort);
   lineL('nv-road-br', bridge, { 'line-color': blend(fillMap, P.asp), 'line-width': wpx(width), 'line-opacity': fade }, 12.6, bsort);
-  railMap('nv-rail-br', railB, ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, 1, 16.4, 1, 17.2, 0]);
+  railMap('nv-rail-br', railB, ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, 1, 14.4, 1, 15, 0]);
   // road names: highways and main roads from far out, every soi when close
   const font = ((st.layers.find(l => l.type === 'symbol' && l.layout && l.layout['text-font']) || {}).layout || {})['text-font'] || ['Noto Sans Regular'];
   for (const [n, z, c] of [['a', 12, ['motorway', 'trunk', 'primary']], ['b', 13, ['secondary']], ['c', 14, ['tertiary']], ['d', 15.5, ['minor', 'service', 'track']]])
@@ -519,7 +546,7 @@ function nvSat() {
   }
   const o = NV.sat ? .55 : 1;
   for (const l of ls) if (/^nv-road-(edge|f-)/.test(l.id) && l.id !== 'nv-road-edge-br') m.setPaintProperty(l.id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o]);
-  for (const id of ['nv-road-br', 'nv-road-edge-br']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o, 16.4, o, 17.2, 0]);
+  for (const id of ['nv-road-br', 'nv-road-edge-br']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o, 14.4, o, 15, 0]);
   for (const id of ['nv-o-road']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 15.6, 0, 16.6, NV.sat ? .55 : 1]);
   // on photos, minor road fills are drawn see-through so the real streets show; major roads and names stay
   for (const l of ls) if (l.type === 'line' && /minor|service|track|path/i.test(l.id)) { try { m.setPaintProperty(l.id, 'line-opacity', NV.sat ? .35 : 1); } catch (e) {} }
