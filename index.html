@@ -3760,7 +3760,7 @@ function quad(a, b, w0, w1, br) { // polygon strip piece between a and b, from w
 const poly = (ring, props) => ({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [ring] } });
 function nvDrawBridges() {
   const m = NV.map; if (!m || !m.getSource('nv-deck')) return; const dark = nvDark(), deck = [], c = m.getCenter(), cp = [c.lng, c.lat];
-  const C = dark ? { deck: '#59626f', rail: '#7d8794', pil: '#4a525d', top: '#2f343b', trk: '#6a7380' } : { deck: '#cfd3d8', rail: '#eef0f2', pil: '#b4b9c1', top: '#6f7680', trk: '#c3c7cd' };
+  const C = dark ? { deck: '#59626f', rail: '#7d8794', pil: '#4a525d', top: '#2f343b', trk: '#6d6a63', bal: '#4b4740', steel: '#aab2bd' } : { deck: '#cfd3d8', rail: '#eef0f2', pil: '#b4b9c1', top: '#6f7680', trk: '#e3ded4', bal: '#9c9385', steel: '#5d6670' };
   for (const b of NV.bridges.values()) {
     if (b.kind !== 'bridge' || nHav(b.ln[0], cp) > 5000) continue;
     if (!b.rail && b.realW == null) { const mid = brSample(b, Math.max(1, b.len / 2))[1] || brSample(b, 1)[0]; let L = 0; if (mid) for (const q of NV.osmBr) { if (nProj(mid[0], q.a, q.b).d < 8 && (angDiff(q.brg, mid[2]) < 25 || angDiff(q.brg, (mid[2] + 180) % 360) < 25)) { L = q.L; break; } } if (L) b.realW = L * LANE_M + 1.6; }
@@ -3769,6 +3769,7 @@ function nvDrawBridges() {
       const a = S[i][0], z = S[i + 1][0], hm = b.hf((S[i][1] + S[i + 1][1]) / 2);
       deck.push(poly(quad(a, z, -hw, hw), { c: col, b: Math.max(0, hm - 1.6), h: hm - .12 }));
       if (!b.rail) deck.push(poly(quad(a, z, -hw + .5, hw - .5), { c: C.top, b: hm - .12, h: hm })); // asphalt surface
+      else { deck.push(poly(quad(a, z, -hw + .7, hw - .7), { c: C.bal, b: hm - .12, h: hm + .1 })); for (const r of [-2.3, -.85, .85, 2.3]) deck.push(poly(quad(a, z, r - .1, r + .1), { c: C.steel, b: hm + .1, h: hm + .3 })); } // ballast + rails (two tracks)
       if (hm > 1.6) { deck.push(poly(quad(a, z, hw - .45, hw), { c: C.rail, b: hm, h: hm + 1 })); deck.push(poly(quad(a, z, -hw, -hw + .45), { c: C.rail, b: hm, h: hm + 1 })); }
       if (i % 3 === 1 && hm > 3.2) { // pillar
         const p = S[i][0], s2 = b.rail ? 1.1 : Math.min(1.6, b.w * .09) + .5; deck.push(poly(quad(offLL(p, 0, 0), rPointAlong(p, S[i][2], 1.4), -s2 * (b.w > 10 ? 2.4 : 1), s2 * (b.w > 10 ? 2.4 : 1)), { c: C.pil, b: 0, h: hm - 1.6 }));
@@ -3902,62 +3903,84 @@ function nvDrawCar(p, brg, elev) {
    OpenStreetMap rarely says how many lanes a road has, so the lane count is estimated from the road type (and one-way or not). */
 const LANE_M = 3.3;
 function nvRoads(m, st, add, before) {
-  /* Our own road layer for the plain (non-satellite) map, Amap-style:
+  /* Our own roads and railways for the plain (non-satellite) map, Amap-style:
      zoomed out it is a clean map (white streets, yellow/orange highways, never thinner than a few pixels so no road drops out);
-     zoomed in it blends into real asphalt at real width, with concrete footpaths, kerb lines, the yellow centre/median line and dashed lane lines.
-     Bridges are drawn flat on top of the ground roads until the 3D decks take over. */
+     zoomed in it blends into real asphalt at real width, with footpaths, kerb lines, the yellow centre/median line and dashed lane lines.
+     Roads are drawn in order of importance, each with its own markings, so at a junction the bigger road's surface covers the side street's lines.
+     Railways look like railways: a dashed rail line on the map, a ballast bed with sleepers and two steel rails up close.
+     Bridges are drawn flat on top until the 3D decks take over. */
   const src = NV.vecSrc, lat = m.getCenter().lat, k = 1 / (78271.52 * Math.cos(lat * DEG)), dk = nvDark(), Z = [12, 13, 14, 15, 16, 17, 18, 20, 22];
   const cls = ['get', 'class'], ow = ['!=', ['to-number', ['get', 'oneway'], 0], 0], ramp = ['==', ['to-number', ['get', 'ramp'], 0], 1];
-  const lanes = ['case', ramp, 1, ['match', cls, 'motorway', ['case', ow, 3, 6], 'trunk', ['case', ow, 3, 6], 'primary', ['case', ow, 3, 4], 'secondary', ['case', ow, 2, 4], 'tertiary', 2, 'minor', ['case', ow, 1, 2], 'busway', 1, 'service', 1, 1]];
+  const lanes = ['case', ramp, 1, ['match', cls, 'motorway', ['case', ow, 3, 6], 'trunk', ['case', ow, 3, 6], 'primary', ['case', ow, 3, 4], 'secondary', ['case', ow, 2, 4], 'tertiary', 2, 'minor', ['case', ow, 1, 2], 'busway', 1, 'track', .8, 'service', 1, 1]];
   const width = ['+', ['*', lanes, LANE_M], 1];
-  const walk = ['case', ['any', ramp, ['match', cls, ['motorway', 'service'], true, false]], 0, ['match', cls, ['trunk', 'primary', 'secondary'], 2.2, 1.4]]; // footpath width each side
-  // smallest on-screen widths per class (px) at each zoom, so the map reads like a map when zoomed out
-  const minPx = z => { const f = Math.max(0, Math.min(1, (z - 12) / 4)), g = (lo, hi) => +(lo + (hi - lo) * f).toFixed(2);
-    return ['case', ramp, g(1.6, 5), ['match', cls, 'motorway', g(3.5, 11), 'trunk', g(3.2, 10), 'primary', g(2.8, 9), 'secondary', g(2.2, 8), 'tertiary', g(1.6, 7), 'minor', g(1, 5.5), g(.6, 3.5)]]; };
-  const wpx = (mExpr, plus = 0) => ['interpolate', ['exponential', 2], ['zoom'], ...Z.flatMap(z => [z, ['+', ['max', ['*', mExpr, k * 2 ** z], minPx(z)], plus]])];
+  const walk = ['case', ['any', ramp, ['match', cls, ['motorway', 'service', 'track', 'busway'], true, false]], 0, ['match', cls, ['trunk', 'primary', 'secondary'], 2.2, 1.4]]; // footpath width each side
+  const minPx = z => { const f = Math.max(0, Math.min(1, (z - 12) / 4)), g = (lo, hi) => +(lo + (hi - lo) * f).toFixed(2); // smallest on-screen widths, so the map reads like a map when zoomed out
+    return ['case', ramp, g(1.6, 5), ['match', cls, 'motorway', g(3.5, 11), 'trunk', g(3.2, 10), 'primary', g(2.8, 9), 'secondary', g(2.2, 8), 'tertiary', g(1.6, 7), 'minor', g(1, 5.5), 'track', g(.6, 2.5), g(.6, 3.5)]]; };
+  const wpx = (mExpr, plus = 0, mp = minPx) => ['interpolate', ['exponential', 2], ['zoom'], ...Z.flatMap(z => [z, ['+', ['max', ['*', mExpr, k * 2 ** z], mp(z)], plus]])];
   const mpx = (mExpr, plus = 0) => ['interpolate', ['exponential', 2], ['zoom'], 12, ['+', ['*', mExpr, k * 2 ** 12], plus], 22, ['+', ['*', mExpr, k * 2 ** 22], plus]];
   const rank = ['+', ['match', cls, 'motorway', 7, 'trunk', 6, 'primary', 5, 'secondary', 4, 'tertiary', 3, 'minor', 2, 1], ['case', ramp, -.5, 0]];
-  const isRoad = ['match', cls, ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service', 'busway'], true, false];
-  const notJunk = ['!', ['match', ['get', 'service'], ['parking_aisle', 'driveway', 'drive-through', 'emergency_access'], true, false]];
-  const ground = ['all', isRoad, notJunk, ['!', ['match', ['get', 'brunnel'], ['tunnel', 'bridge'], true, false]]];
-  const bridge = ['all', isRoad, notJunk, ['==', ['get', 'brunnel'], 'bridge']];
-  // palette: [map look, asphalt look]
-  const P = dk ? { mw: '#b07a2a', mwC: '#5e4216', tr: '#8f6a33', trC: '#4f3b1d', pr: '#55657f', prC: '#262f3d', mi: '#46536a', miC: '#28303d', sv: '#3a4455', asp: '#30353d', aspC: '#4d525a', walk: '#555a62', w: '#d9d9d2', y: '#d6a62b', txt: '#d5dbe4', halo: '#141a24' }
-                 : { mw: '#f7c55f', mwC: '#d99a2b', tr: '#fbd47f', trC: '#ddaa4c', pr: '#ffffff', prC: '#b3bbc6', mi: '#ffffff', miC: '#c9ced6', sv: '#f4f5f7', asp: '#6b727c', aspC: '#9aa0a8', walk: '#dedbd4', w: '#fbfbf6', y: '#f2c230', txt: '#38404c', halo: '#ffffff' };
-  const fillMap = ['match', cls, 'motorway', P.mw, 'trunk', P.tr, ['primary', 'secondary'], P.pr, 'service', P.sv, P.mi], caseMap = ['match', cls, 'motorway', P.mwC, 'trunk', P.trC, ['primary', 'secondary'], P.prC, P.miC];
+  const ROADS = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service', 'busway', 'track'];
+  const notJunk = ['!', ['match', ['get', 'service'], ['parking_aisle', 'drive-through'], true, false]];
+  const brn = ['get', 'brunnel'], notBT = ['!', ['match', brn, ['tunnel', 'bridge'], true, false]];
+  const ground = ['all', ['match', cls, ROADS, true, false], notJunk, notBT];
+  const bridge = ['all', ['match', cls, ROADS, true, false], notJunk, ['==', brn, 'bridge']];
+  const P = dk ? { mw: '#b07a2a', mwC: '#5e4216', tr: '#8f6a33', trC: '#4f3b1d', pr: '#55657f', prC: '#262f3d', mi: '#46536a', miC: '#28303d', sv: '#3a4455', tk: '#5a5040', tkC: '#3a3328', asp: '#30353d', aspC: '#4d525a', dirt: '#5b5142', walk: '#555a62', w: '#d9d9d2', y: '#d6a62b', txt: '#d5dbe4', halo: '#141a24',
+                     rl: '#8c94a3', rlC: '#1b2129', bed: '#4b4740', tie: '#3a342c', steel: '#aab2bd' }
+                 : { mw: '#f7c55f', mwC: '#d99a2b', tr: '#fbd47f', trC: '#ddaa4c', pr: '#ffffff', prC: '#b3bbc6', mi: '#ffffff', miC: '#c9ced6', sv: '#f4f5f7', tk: '#efe4cc', tkC: '#cdb98f', asp: '#6b727c', aspC: '#9aa0a8', dirt: '#b39d7c', walk: '#dedbd4', w: '#fbfbf6', y: '#f2c230', txt: '#38404c', halo: '#ffffff',
+                     rl: '#7d838c', rlC: '#ffffff', bed: '#b8afa2', tie: '#7b6a57', steel: '#5d6670' };
+  const fillMap = ['match', cls, 'motorway', P.mw, 'trunk', P.tr, ['primary', 'secondary'], P.pr, 'service', P.sv, 'track', P.tk, P.mi], caseMap = ['match', cls, 'motorway', P.mwC, 'trunk', P.trC, ['primary', 'secondary'], P.prC, 'track', P.tkC, P.miC];
+  const aspMap = ['match', cls, 'track', P.dirt, P.asp];
   const blend = (a, b) => ['interpolate', ['linear'], ['zoom'], 15.4, a, 16.6, b]; // map look → asphalt look
   const fade = ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, 1];
-  const lineL = (id, filter, paint, minzoom = 12.6, sort = rank) => add({ id, type: 'line', source: src, 'source-layer': 'transportation', minzoom, filter, layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': sort }, paint }, before);
-  for (const [sfx, f, sort] of [['', ground, rank], ['-br', bridge, ['+', rank, ['*', 10, ['to-number', ['get', 'layer'], 1]]]]]) {
-    // footpath + kerb (casing) under every road of the group, then the road surface on top: junctions merge cleanly
-    lineL('nv-road-edge' + sfx, f, { 'line-color': blend(caseMap, P.walk), 'line-width': wpx(['+', width, ['*', 2, walk]], 1.6), 'line-opacity': fade }, 12.6, sort);
-    if (sfx) lineL('nv-road-kerbc' + sfx, f, { 'line-color': blend(caseMap, P.aspC), 'line-width': wpx(width, 1.6), 'line-opacity': fade }, 12.6, sort);
-    lineL('nv-road' + sfx, f, { 'line-color': blend(fillMap, P.asp), 'line-width': wpx(width), 'line-opacity': fade }, 12.6, sort);
-  }
+  const lineL = (id, filter, paint, minzoom = 12.6, sort = rank, cap = 'round') => add({ id, type: 'line', source: src, 'source-layer': 'transportation', minzoom, filter, layout: { 'line-cap': cap, 'line-join': 'round', 'line-sort-key': sort }, paint }, before);
   const mark = ['interpolate', ['exponential', 2], ['zoom'], 16, 1, 19, 2.6], show = ['interpolate', ['linear'], ['zoom'], 15.8, 0, 16.6, 1];
-  const both = ground, big = ['match', cls, ['motorway', 'trunk', 'primary', 'secondary'], true, false];
-  // white edge lines on both kerbs (a line drawn with a gap the width of the road)
-  lineL('nv-road-kerb', ['all', both, ['!=', cls, 'service']], { 'line-color': P.w, 'line-width': mark, 'line-gap-width': mpx(['-', width, 1.1]), 'line-opacity': show }, 15.8);
-  // divided roads: Thailand drives on the left, so the median (right-hand) edge line is yellow
-  lineL('nv-road-med', ['all', both, ow, ['!', ramp], big], { 'line-color': P.y, 'line-width': mark, 'line-offset': mpx(['-', ['/', width, 2], .55]), 'line-opacity': show }, 15.8);
-  // yellow centre line on two-way roads
-  lineL('nv-road-ctr', ['all', both, ['!', ow], ['match', cls, ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor'], true, false]], { 'line-color': P.y, 'line-width': mark, 'line-opacity': show }, 15.8);
-  // dashed white lane dividers: divider i sits i lanes from the left kerb; on two-way roads the middle one is the yellow line above
-  for (let i = 1; i <= 5; i++) {
-    const half = ['/', lanes, 2];
-    lineL('nv-lane' + i, ['all', both, ['>', lanes, i], ['any', ow, ['!=', i, half]]], { 'line-color': P.w, 'line-width': mark, 'line-dasharray': [3, 4], 'line-offset': mpx(['*', ['-', i, half], LANE_M]), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 16.8, .9] }, 16);
+
+  // --- railways on the ground (under the roads: level crossings show the road on top)
+  const RAIL = ['rail', 'transit'], railG = ['all', ['match', cls, RAIL, true, false], notBT], railB = ['all', ['match', cls, RAIL, true, false], ['==', brn, 'bridge']];
+  const railMin = z => +(1.2 + Math.max(0, Math.min(1, (z - 12) / 4)) * 2.3).toFixed(2), mapLook = ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, 1, 15.6, 1, 16.6, 0], close = ['interpolate', ['linear'], ['zoom'], 15.6, 0, 16.6, 1];
+  const railMap = (id, f, op) => { // map look: grey line with white dashes
+    lineL(id + '-c', f, { 'line-color': P.rl, 'line-width': wpx(['literal', 0], 0, railMin), 'line-opacity': op }, 12.6, 0, 'butt');
+    lineL(id + '-d', f, { 'line-color': P.rlC, 'line-width': wpx(['literal', 0], 0, z => railMin(z) * .45), 'line-dasharray': [2.2, 2.2], 'line-opacity': op }, 12.6, 0, 'butt'); };
+  railMap('nv-rail', railG, mapLook);
+  lineL('nv-rail-bed', railG, { 'line-color': P.bed, 'line-width': mpx(3.4), 'line-opacity': close }, 15.6, 0, 'butt');
+  lineL('nv-rail-tie', railG, { 'line-color': P.tie, 'line-width': mpx(2.6), 'line-dasharray': [.12, .3], 'line-opacity': close }, 16, 0, 'butt');
+  for (const sd of [-1, 1]) lineL('nv-rail-r' + (sd < 0 ? 'l' : 'r'), railG, { 'line-color': P.steel, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 16, .8, 19, 2.4], 'line-offset': mpx(sd * .72), 'line-opacity': close }, 16, 0, 'butt');
+
+  // --- ground roads: footpaths under everything, then each class with its own markings, smallest first
+  lineL('nv-road-edge', ground, { 'line-color': blend(caseMap, P.walk), 'line-width': wpx(['+', width, ['*', 2, walk]], 1.6), 'line-opacity': fade });
+  const GROUPS = [['svc', ['service', 'busway', 'track'], 0], ['min', ['minor'], 0], ['ter', ['tertiary'], 1], ['sec', ['secondary'], 3], ['pri', ['primary'], 3], ['tru', ['trunk'], 5], ['mot', ['motorway'], 5]];
+  for (const [g, cl, nLane] of GROUPS) {
+    const f = ['all', ground, ['match', cls, cl, true, false]];
+    lineL('nv-road-f-' + g, f, { 'line-color': blend(fillMap, aspMap), 'line-width': wpx(width), 'line-opacity': fade });
+    if (g === 'svc') continue;
+    // white edge lines on both kerbs (a line drawn with a gap the width of the road)
+    lineL('nv-mk-kerb-' + g, f, { 'line-color': P.w, 'line-width': mark, 'line-gap-width': mpx(['-', width, 1.1]), 'line-opacity': show }, 15.8);
+    // divided roads: Thailand drives on the left, so the median (right-hand) edge line is yellow
+    if (['sec', 'pri', 'tru', 'mot'].includes(g)) lineL('nv-mk-med-' + g, ['all', f, ow, ['!', ramp]], { 'line-color': P.y, 'line-width': mark, 'line-offset': mpx(['-', ['/', width, 2], .55]), 'line-opacity': show }, 15.8);
+    // yellow centre line on two-way roads: our lanes on its left, oncoming on its right
+    lineL('nv-mk-ctr-' + g, ['all', f, ['!', ow]], { 'line-color': P.y, 'line-width': mark, 'line-opacity': show }, 15.8, rank, 'butt');
+    // dashed white lane dividers: divider i sits i lanes from the left kerb (the middle one of a two-way road is the yellow line)
+    for (let i = 1; i <= nLane; i++) {
+      const half = ['/', lanes, 2];
+      lineL('nv-mk-l' + i + '-' + g, ['all', f, ['>', lanes, i], ['any', ow, ['!=', i, half]]], { 'line-color': P.w, 'line-width': mark, 'line-dasharray': [3, 4], 'line-offset': mpx(['*', ['-', i, half], LANE_M]), 'line-opacity': ['interpolate', ['linear'], ['zoom'], 16, 0, 16.8, .9] }, 16, rank, 'butt');
+    }
   }
+  // --- bridges, flat (the 3D decks replace them when zoomed in)
+  const bsort = ['+', rank, ['*', 10, ['to-number', ['get', 'layer'], 1]]];
+  lineL('nv-road-edge-br', bridge, { 'line-color': blend(caseMap, P.aspC), 'line-width': wpx(width, 2.4), 'line-opacity': fade }, 12.6, bsort);
+  lineL('nv-road-br', bridge, { 'line-color': blend(fillMap, P.asp), 'line-width': wpx(width), 'line-opacity': fade }, 12.6, bsort);
+  railMap('nv-rail-br', railB, ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, 1, 16.4, 1, 17.2, 0]);
   // road names: highways and main roads from far out, every soi when close
   const font = ((st.layers.find(l => l.type === 'symbol' && l.layout && l.layout['text-font']) || {}).layout || {})['text-font'] || ['Noto Sans Regular'];
-  for (const [n, z, c] of [['a', 12, ['motorway', 'trunk', 'primary']], ['b', 13, ['secondary']], ['c', 14, ['tertiary']], ['d', 15.5, ['minor', 'service']]])
+  for (const [n, z, c] of [['a', 12, ['motorway', 'trunk', 'primary']], ['b', 13, ['secondary']], ['c', 14, ['tertiary']], ['d', 15.5, ['minor', 'service', 'track']]])
     add({ id: 'nv-road-name' + n, type: 'symbol', source: src, 'source-layer': 'transportation_name', minzoom: z, filter: ['match', cls, c, true, false],
       layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:th'], ['get', 'name'], ['get', 'name:latin'], ['get', 'ref']], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 16, 13, 19, 15.5], 'text-max-angle': 30, 'symbol-spacing': 300, 'text-pitch-alignment': 'viewport', 'text-rotation-alignment': 'map', 'text-padding': 6 },
       paint: { 'text-color': dk ? P.txt : blend(P.txt, '#ffffff'), 'text-halo-color': dk ? P.halo : blend(P.halo, '#2c3037'), 'text-halo-width': 1.6 } });
-  // the style's own road lines and labels make way for ours (tunnels, railways and paths stay)
+  // the style's own road/rail lines and labels make way for ours (tunnels and footpaths stay)
   for (const l of st.layers) {
     if (l.id.startsWith('nv-')) continue;
     if (l.type === 'symbol' && l['source-layer'] === 'transportation_name') { try { m.setLayoutProperty(l.id, 'visibility', 'none'); } catch (e) {} }
-    if (l.type === 'line' && l['source-layer'] === 'transportation' && !/tunnel|rail|transit|path|track|pier|ferry|aerial|cable/i.test(l.id)) { try { m.setLayerZoomRange(l.id, l.minzoom || 0, 13.4); } catch (e) {} }
+    if (l.type === 'line' && l['source-layer'] === 'transportation' && !/tunnel|path|pier|ferry|aerial|cable/i.test(l.id)) { try { m.setLayerZoomRange(l.id, l.minzoom || 0, 13.4); } catch (e) {} }
   }
   NV.roadLat = lat;
 }
@@ -4006,7 +4029,6 @@ function nvOsmLayers(m, add, before) { // same look as the estimated roads, but 
   const px = (e, a = 0) => ['interpolate', ['exponential', 2], ['zoom'], 12, ['+', ['*', e, k * 2 ** 12], a], 22, ['+', ['*', e, k * 2 ** 22], a]];
   const mark = ['interpolate', ['exponential', 2], ['zoom'], 16, 1, 19, 2.6], W = ['get', 'W'], dk = nvDark();
   const op = ['interpolate', ['linear'], ['zoom'], 15.6, 0, 16.6, 1], wc = dk ? '#d9d9d2' : '#fbfbf6', yc = dk ? '#d6a62b' : '#f2c230';
-  add({ id: 'nv-o-edge', type: 'line', source: 'nv-osm', minzoom: 15.6, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': dk ? '#555a62' : '#dedbd4', 'line-width': px(['+', W, 4.4], 1.6), 'line-opacity': op } }, before);
   add({ id: 'nv-o-road', type: 'line', source: 'nv-osm', minzoom: 15.6, layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': dk ? '#30353d' : '#6b727c', 'line-width': px(W), 'line-opacity': op } }, before);
   add({ id: 'nv-o-kerb', type: 'line', source: 'nv-osm', minzoom: 15.8, paint: { 'line-color': wc, 'line-width': mark, 'line-gap-width': px(['-', W, 1.1]) } }, before);
   add({ id: 'nv-o-med', type: 'line', source: 'nv-osm', minzoom: 15.8, filter: ['all', ['==', ['get', 'ow'], 1], ['>=', ['get', 'L'], 2]], paint: { 'line-color': yc, 'line-width': mark, 'line-offset': px(['-', ['/', W, 2], .55]) } }, before);
@@ -4028,9 +4050,9 @@ function nvSat() {
     m.addLayer({ id: 'nv-sat', type: 'raster', source: 'nv-sat', paint: { 'raster-opacity': 1, 'raster-saturation': -.05, 'raster-contrast': .05, 'raster-fade-duration': 150 } }, before);
   }
   const o = NV.sat ? .55 : 1;
-  for (const id of ['nv-road', 'nv-road-edge']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o]);
-  for (const id of ['nv-road-br', 'nv-road-edge-br', 'nv-road-kerbc-br']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o, 16.4, o, 17.2, 0]);
-  for (const id of ['nv-o-road', 'nv-o-edge']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 15.6, 0, 16.6, NV.sat ? .55 : 1]);
+  for (const l of ls) if (/^nv-road-(edge|f-)/.test(l.id) && l.id !== 'nv-road-edge-br') m.setPaintProperty(l.id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o]);
+  for (const id of ['nv-road-br', 'nv-road-edge-br']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.6, 0, 13.4, o, 16.4, o, 17.2, 0]);
+  for (const id of ['nv-o-road']) if (m.getLayer(id)) m.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 15.6, 0, 16.6, NV.sat ? .55 : 1]);
   // on photos, minor road fills are drawn see-through so the real streets show; major roads and names stay
   for (const l of ls) if (l.type === 'line' && /minor|service|track|path/i.test(l.id)) { try { m.setPaintProperty(l.id, 'line-opacity', NV.sat ? .35 : 1); } catch (e) {} }
   const b = $('navsat'); if (b) { b.setAttribute('aria-pressed', String(!!NV.sat)); b.title = b.ariaLabel = NV.sat ? 'แผนที่ถนน' : 'ภาพดาวเทียม'; }
