@@ -179,7 +179,7 @@ function applyTiles() {
   tileGrp = L.layerGroup(S[1].map((u, i) => {
     const [url, nz, op, pane] = Array.isArray(u) ? u : [u, S[2]];
     const t = L.tileLayer(url, { maxNativeZoom: nz, maxZoom: 19, minZoom: 5, opacity: op || 1, ...(pane ? { pane } : {}), zIndex: i + 1, keepBuffer: 3, updateWhenIdle: false, subdomains: S[5] || 'abc', className: i === 0 ? (osm ? 'osm-' : 'fb-') + key : '' });
-    t.on('tileload', () => { tOk++; }); t.on('tileerror', () => { if (osm && !tOk && ++tErr > 5) { srcOk[S[4]] = false; draw(); return; } if (++tErr > 8 && !tOk) $('attr').textContent = 'โหลดภาพแผนที่ไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ต หรือเลือกรูปแบบอื่น'; });
+    t.on('tileload', () => { tOk++; }); t.on('tileerror', () => { if (osm && !tOk && ++tErr > 5) { srcOk[S[4]] = false; draw(); return; } if (++tErr > 8 && !tOk) { $('attr').textContent = 'แผนที่แบบนี้โหลดไม่ได้ จึงเปลี่ยนกลับเป็นแบบสว่าง'; if (key !== 'light' && key !== 'night') dropMode(tstyle === 'auto' ? key : tstyle); } });
     return t;
   })).addTo(map);
 }
@@ -196,6 +196,28 @@ if (TILES) { // start as soon as the probes are in (or after 3.8 s); a better so
   ps.forEach(p => p.then(() => { if (++n === ps.length) probed = true; if (probed) draw(); }));
   setTimeout(() => { probed = true; draw(); }, 3800);
 }
+/* keep only map styles that really show something here: each style loads one sample tile over Bangkok in the user's browser;
+   a style whose tiles do not load (blocked, key refused, server down) is taken out of the menu. OpenFreeMap-only styles go when OpenFreeMap is unreachable
+   (they would otherwise all fall back to the same Esri map), and "OpenStreetMap" goes when only its Esri stand-in would show. */
+function dropMode(k) {
+  const sel = $('mapstyle'), o = sel.querySelector(`option[value="${k}"]`); if (!o) return; const g = o.parentElement; o.remove();
+  if (g && g.tagName === 'OPTGROUP' && !g.children.length) g.remove();
+  if (tstyle === k) { tstyle = 'light'; sel.value = 'light'; try { localStorage.setItem('rail-tiles6', 'light'); } catch (e) {} tilesKey = null; draw(); }
+}
+function tileWorks(url, sub) {
+  const u = url.replace('{s}', (sub || 'a')[0]).replace('{z}', 14).replace('{x}', 12765).replace('{y}', 7560);
+  return new Promise(res => { const im = new Image(), t = setTimeout(() => res(false), 10000); im.onload = () => { clearTimeout(t); res(im.naturalWidth > 1); }; im.onerror = () => { clearTimeout(t); res(false); }; im.src = u; });
+}
+if (TILES) setTimeout(async () => {
+  for (const k of ['light', 'bright', 'positron', 'night', '3d']) if (!srcOk.ofm && !['light', 'night'].includes(k)) dropMode(k);
+  if (!srcOk.osm && !srcOk.osmfr) dropMode('osm');
+  for (const [k] of MAPMODES) {
+    if (OFM_STYLE[k] || k === '3d' || k === 'osm') continue;
+    const S = k === 'longdo' ? (longdoKey ? styleOf('longdo') : null) : STYLES[k]; if (!S) { dropMode(k); continue; }
+    const urls = S[1].map(u => Array.isArray(u) ? u[0] : u), ok = await Promise.all(urls.map(u => tileWorks(u, S[5])));
+    if (!ok.every(Boolean)) dropMode(k);
+  }
+}, 4200);
 
 const TH = [10.6, 12.3, 13.6];
 var roadsReady = false;

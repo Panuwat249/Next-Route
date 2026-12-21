@@ -564,3 +564,5 @@ button{cursor:pointer}
 .navside button[aria-pressed="true"]#navsat{background:var(--ink);color:var(--surface)}
 #theme svg{display:block}
 .nonav [data-quick="nav"],.nonav [data-drive]{display:none!important}.nonav .quick{grid-template-columns:1fr}
+.nblanes i.rec{opacity:1;background:#2B7FFF;box-shadow:0 0 0 2px #fff inset}
+.nblanes i{transition:background .25s}
