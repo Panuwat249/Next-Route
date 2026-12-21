@@ -251,7 +251,7 @@ const rPointAlong = (p, brg, d) => offLL(p, Math.sin(brg * DEG) * d, Math.cos(br
 const nvDark = () => { if (NV.mode === 'night') return true; if (NV.mode === 'day') return false; const h = (new Date().getUTCHours() + 7) % 24; return h >= 18 || h < 6; }; // auto: Thai clock, dark from 18:00 to 06:00
 const NV_MODES = { auto: ['อัตโนมัติ (ตามเวลา)', '◐'], day: ['กลางวัน', '☀'], night: ['กลางคืน', '☾'] };
 function nvModeBtn() { const b = $('navnight'); if (!b) return; const [t, ic] = NV_MODES[NV.mode]; b.textContent = ic; b.title = b.ariaLabel = 'โหมดแผนที่: ' + t; b.setAttribute('aria-pressed', String(NV.mode !== 'auto')); }
-function nvApplyMode() { const d = nvDark(); $('nav').classList.toggle('night', d); if (!NV.map || !NV.ready) return; if (d !== NV.styleDark) { NV.styleDark = d; NV.map.setStyle(NV_STYLE(d)); } }
+function nvApplyMode() { const d = nvDark(); $('nav').classList.toggle('night', d); if (!NV.map || !NV.ready) return; if (d !== NV.styleDark) { NV.styleDark = d; NV.map.setStyle(NV_STYLE(d), { diff: false }); } } // no diff: a diff keeps the style but drops our own road/lane layers without a style.load to add them back
 const NV_STYLE = k => 'https://tiles.openfreemap.org/styles/' + (k ? 'fiord' : 'liberty');
 const NV_FALLBACK = { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' } }, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e7ebe8' } }, { id: 'osm', type: 'raster', source: 'osm' }] };
 const nvEmpty = { type: 'FeatureCollection', features: [] };
