@@ -16,7 +16,7 @@ rd = lambda *a: open(P(*a), encoding='utf-8').read()
 # order matters: later files use names declared by earlier ones
 JS = ['js/config.js', 'vendor/leaflet.min.js', 'js/data.js', 'js/core.js', 'js/ui.js', 'js/sim.js',
       'js/trip-1-head.js', 'js/trip-2-mid.js', 'js/trip-3-tail.js',
-      'js/transit.js', 'js/catalog.js', 'js/roads.js', 'js/view3d.js', 'js/boot.js']
+      'js/transit.js', 'js/catalog.js', 'js/roads.js', 'js/view3d.js', 'js/nav.js', 'js/boot.js']
 CSS = ['vendor/leaflet.css', 'css/style.css']
 
 js = '\n'.join(rd('src', f) for f in JS)

@@ -353,10 +353,10 @@ function setDefaultTime() { const t = bkk(); $('time').value = fmt(t.minute); $(
 $('now').onclick = () => { st.live = !st.live; if (st.live) setDefaultTime(); syncLive(); if (hasEnds()) go({ keep: true }); }; // toggles: on = follows the clock, off = keeps the time shown
 $('time').addEventListener('input', () => { st.live = false; syncLive(); });
 $('day').addEventListener('change', () => { st.live = false; syncLive(); });
-function syncLive() { $('now').classList.toggle('on', !!st.live); $('now').setAttribute('aria-pressed', String(!!st.live)); $('now').textContent = st.live ? '● ตอนนี้ (สด)' : '○ ตอนนี้ (ปิด)'; }
+function syncLive() { $('now').classList.toggle('on', !!st.live); $('now').setAttribute('aria-pressed', String(!!st.live)); $('now').textContent = st.live ? '● ใช้เวลาปัจจุบัน (สด)' : '○ ใช้เวลาปัจจุบัน'; const ws = $('whensum'); if (ws) ws.innerHTML = st.live ? 'ออก<b>ตอนนี้</b> · ' + ($('day').value === 'we' ? 'วันหยุด' : 'วันธรรมดา') : 'ออกเวลา <b>' + esc($('time').value) + '</b> · ' + ($('day').value === 'we' ? 'วันหยุด' : 'วันธรรมดา'); }
 $('planner').addEventListener('submit', e => { e.preventDefault(); go(); });
 
-const EMPTY = '<div class="card empty"><b>ยังไม่ได้เลือกต้นทางและปลายทาง</b><span>พิมพ์ชื่อสถานี ห้าง หรือสถานที่ในช่องด้านบน แตะสถานีบนแผนที่ หรือแตะจุดใดก็ได้บนแผนที่เพื่อปักหมุด</span></div>';
+const EMPTY = '<div class="card empty"><div class="eico">🧭</div><b>เริ่มจากเลือกปลายทาง</b><span>พิมพ์ชื่อสถานี ห้าง หรือสถานที่ด้านบน หรือแตะจุดใดก็ได้บนแผนที่เพื่อปักหมุด</span><div class="quick"><button type="button" data-quick="gps"><i>📍</i><span>ออกจากตรงนี้<small>ใช้ตำแหน่งปัจจุบัน</small></span></button><button type="button" data-quick="nav"><i>🚗</i><span>ขับรถไป<small>นำทาง 3 มิติด้วย GPS</small></span></button></div></div>';
 const PICKS = [['cheapest', 'ถูกที่สุด'], ['fastest', 'เร็วที่สุด'], ['fewest', 'เปลี่ยนสายน้อยสุด'], ['value', 'คุ้มค่าที่สุด']];
 const sigOf = r => r.path.join() + '|' + (r.acc ? [r.acc.o.st && r.acc.o.st.place, r.acc.d.st && r.acc.d.st.place, r.acc.o.opt.mode, r.acc.d.opt.mode].join() : '');
 function go(opt) {
@@ -467,20 +467,20 @@ function detail(r, tags) {
   r.endWalk.forEach(x => { h += `<div class="walk">เดิน ~${x.walk} นาที จาก ${esc(NODES[x.from].th)} ไป ${esc(NODES[x.to].th)}<br>${esc(x.note)}</div>`; });
   h += accessHTML(r, 'd') + '</div></details><details class="more"><summary>ค่าโดยสารรายสาย</summary><div class="fare">';
   f.groups.forEach(g => { h += `<div class="row"><span>${esc(g.label)}${g.access ? '' : ' · ' + g.hops + ' สถานี'}<small>${[g.note, ...g.adj].filter(Boolean).map(esc).join(' · ')}</small></span><span>฿${g.fare}</span></div>`; });
-  h += `<div class="row tot"><span>รวมโดยประมาณ</span><span>฿${f.total}</span></div></div></details><div class="btnrow"><button class="btn primary" data-sim type="button">▶ จำลองการเดินทาง</button><button class="btn" data-showmap type="button">ดูเส้นทางบนแผนที่</button>${ext(gmapDir(r.path[0], r.path[r.path.length - 1], 'transit'), 'เทียบกับ Google Maps')}</div>`;
+  h += `<div class="row tot"><span>รวมโดยประมาณ</span><span>฿${f.total}</span></div></div></details><div class="btnrow"><button class="btn primary" data-sim type="button">▶ จำลองการเดินทาง</button><button class="btn" data-showmap type="button">ดูเส้นทางบนแผนที่</button><button class="btn" data-drive type="button">🚗 ขับรถไปแทน</button>${ext(gmapDir(r.path[0], r.path[r.path.length - 1], 'transit'), 'เทียบกับ Google Maps')}</div>`;
   return h;
 }
 
 /* ---------- panes, theme ---------- */
 function setPane(p) {
   document.querySelector('.main').dataset.pane = p;
-  $('tabPlan').setAttribute('aria-selected', String(p === 'plan')); $('tabMap').setAttribute('aria-selected', String(p === 'map'));
+  $('tabPlan').setAttribute('aria-selected', String(p === 'plan')); $('tabMap').setAttribute('aria-selected', String(p === 'map')); $('tabNav').setAttribute('aria-selected', 'false');
   if (p === 'map') requestAnimationFrame(onSize);
 }
 $('tabPlan').onclick = () => setPane('plan'); $('tabMap').onclick = () => setPane('map');
-const THEMES = ['auto', 'light', 'dark'], TL = { auto: 'ธีม: อัตโนมัติ', light: 'ธีม: สว่าง', dark: 'ธีม: มืด' };
+const THEMES = ['auto', 'light', 'dark'], TL = { auto: 'ธีม: อัตโนมัติ', light: 'ธีม: สว่าง', dark: 'ธีม: มืด' }, TI = { auto: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>', light: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>', dark: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>' };
 let theme = 'auto'; try { theme = localStorage.getItem('rail-theme') || 'auto'; } catch (e) {}
-function applyTheme() { theme === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', theme); $('theme').textContent = TL[theme]; draw(); }
+function applyTheme() { theme === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', theme); $('theme').innerHTML = TI[theme]; $('theme').title = TL[theme]; $('theme').setAttribute('aria-label', TL[theme] + ' (แตะเพื่อเปลี่ยน)'); draw(); }
 $('theme').onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; try { localStorage.setItem('rail-theme', theme); } catch (e) {} applyTheme(); };
 applyTheme();
 
